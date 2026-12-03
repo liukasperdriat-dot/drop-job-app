@@ -6,7 +6,7 @@ export default function robots(): MetadataRoute.Robots {
       userAgent: '*',
       allow: '/',
       // Pages privées (compte connecté) et API : rien à indexer
-      disallow: ['/api/', '/auth/', '/dashboard', '/profile', '/cv', '/offline'],
+      disallow: ['/api/', '/auth/', '/dashboard', '/profile', '/cv', '/offline', '/desinscription'],
     },
     sitemap: 'https://www.drop-job.fr/sitemap.xml',
   }

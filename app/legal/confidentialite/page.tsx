@@ -76,7 +76,7 @@ export default function ConfidentialitePage() {
             Politique de Confidentialité
           </h1>
           <p style={{ fontSize: 14, color: s.text2, marginBottom: 12 }}>
-            Dernière mise à jour : 27 novembre 2026
+            Dernière mise à jour : 3 décembre 2026
           </p>
           <p style={{ fontSize: 14, color: s.text2, marginBottom: 40 }}>
             Conforme au Règlement (UE) 2016/679 (RGPD) et à la loi n°78-17 du 6 janvier 1978 modifiée (loi Informatique et Libertés).
@@ -149,6 +149,7 @@ export default function ConfidentialitePage() {
                     ['Fourniture du Service (recherche d\'offres, génération de CV et de lettres, suivi des candidatures)', 'Exécution du contrat (art. 6.1.b RGPD)'],
                     ['Gestion des abonnements et paiements', 'Exécution du contrat (art. 6.1.b RGPD)'],
                     ['E-mails liés au compte (confirmation d\'inscription, bienvenue)', 'Exécution du contrat (art. 6.1.b RGPD)'],
+                    ['E-mails de relance sur le Service (profil à compléter, offre Premium), au plus 3 par compte, avec un lien de désinscription dans chaque e-mail', 'Intérêt légitime (art. 6.1.f RGPD) et art. L34-5 du CPCE (clients pour des services analogues)'],
                     ['Respect des obligations légales (comptabilité, fiscalité)', 'Obligation légale (art. 6.1.c RGPD)'],
                     ['Sécurité du Service et prévention des fraudes', 'Intérêt légitime (art. 6.1.f RGPD)'],
                   ].map(([fin, base], i) => (
