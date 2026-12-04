@@ -110,7 +110,7 @@ function buildHtml(firstName: string): string {
                         <span style="display:inline-block;width:20px;height:20px;background:#dbeafe;border-radius:50%;text-align:center;line-height:20px;font-size:11px;">🔍</span>
                       </td>
                       <td style="padding-left:10px;font-size:14px;color:#374151;line-height:1.5;">
-                        Rechercher des offres <strong>France Travail</strong> et <strong>Adzuna</strong>
+                        Rechercher des offres <strong>France Travail</strong>, <strong>La Bonne Alternance</strong> et <strong>Adzuna</strong>
                       </td>
                     </tr>
                   </table>

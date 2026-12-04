@@ -5,10 +5,16 @@ import SiteFooter from '@/components/SiteFooter'
 import JsonLd, { breadcrumb } from '@/components/JsonLd'
 import { METIERS, VILLES, offresPath } from '@/lib/seo-catalog'
 
+const TITLE = "Offres d'emploi par métier et par ville | Drop-Job"
+const DESCRIPTION =
+  "Toutes les offres d'emploi et d'alternance France Travail, La Bonne Alternance et Adzuna classées par métier et par grande ville : vendeur, infirmier, préparateur de commandes, développeur web, commercial…"
+
 export const metadata: Metadata = {
-  title: "Offres d'emploi par métier et par ville | Drop-Job",
-  description: "Toutes les offres d'emploi France Travail et Adzuna classées par métier et par grande ville : vendeur, infirmier, préparateur de commandes, développeur web, commercial…",
+  title: TITLE,
+  description: DESCRIPTION,
   alternates: { canonical: '/offres' },
+  openGraph: { title: TITLE, description: DESCRIPTION, url: '/offres', type: 'website', siteName: 'Drop-Job', locale: 'fr_FR' },
+  twitter: { card: 'summary_large_image', title: TITLE, description: DESCRIPTION },
 }
 
 export default function OffresIndexPage() {
@@ -19,7 +25,7 @@ export default function OffresIndexPage() {
       <main className="mx-auto max-w-5xl px-4 pb-16 pt-8 sm:px-6 sm:pt-12">
         <h1 className="text-[clamp(26px,4.5vw,40px)] font-semibold leading-tight tracking-tight">Offres d&apos;emploi par métier et par ville</h1>
         <p className="mt-2 max-w-2xl text-[15px] font-light text-[#6e6e73]">
-          Choisissez un métier et une ville : les offres France Travail et Adzuna sont réunies sur une seule page, avec un CV adapté à chaque annonce.
+          Choisissez un métier et une ville : les offres France Travail, La Bonne Alternance et Adzuna sont réunies sur une seule page, sans doublons, avec un CV adapté à chaque annonce.
         </p>
         <div className="mt-8 grid gap-4 sm:grid-cols-2">
           {METIERS.map(m => (

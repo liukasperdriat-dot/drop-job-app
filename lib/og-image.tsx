@@ -55,7 +55,7 @@ export function renderOgImage({ eyebrow, title, subtitle }: { eyebrow?: string; 
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 24, color: '#6e6e73' }}>
-          <div>Offres France Travail et Adzuna · CV adapté par l’IA</div>
+          <div>Offres France Travail, La Bonne Alternance et Adzuna · CV adapté par l’IA</div>
           <div style={{ color: '#1d1d1f', fontWeight: 600 }}>www.drop-job.fr</div>
         </div>
       </div>

@@ -100,7 +100,7 @@ function JobsPageContent() {
   function buildSearchParams(f: Filters) {
     const params = new URLSearchParams({ keyword: f.kw, location: f.loc, source: f.src })
     if (f.contrat) params.append('typeContrat', f.contrat)
-    // Département et rayon s'appliquent à toutes les sources (France Travail et Adzuna)
+    // Département et rayon s'appliquent à toutes les sources (France Travail, La Bonne Alternance et Adzuna)
     params.append('distance', String(f.dist))
     if (f.dept) params.append('departement', f.dept)
     if (f.salary?.min) params.append('salMin', f.salary.min)

@@ -198,7 +198,7 @@ export default function ConfidentialitePage() {
               Aucune donnée n'est vendue à des tiers ni utilisée à des fins publicitaires.
             </P>
             <P>
-              Les recherches d'offres sont transmises à France Travail, Adzuna et La Bonne Alternance (mots-clés, métiers, ville, filtres) sans aucune donnée vous concernant. Les logos des entreprises sont affichés depuis le service Logo.dev : comme pour toute image chargée depuis un autre site, votre navigateur lui transmet techniquement votre adresse IP.
+              Les recherches d'offres sont transmises à France Travail, La Bonne Alternance et Adzuna (mots-clés, métiers, ville, filtres) sans aucune donnée vous concernant. Les logos des entreprises sont affichés depuis le service Logo.dev : comme pour toute image chargée depuis un autre site, votre navigateur lui transmet techniquement votre adresse IP.
             </P>
           </Section>
 

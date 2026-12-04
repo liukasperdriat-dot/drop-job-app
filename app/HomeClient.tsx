@@ -85,7 +85,7 @@ export default function HomeClient() {
           Votre CV et lettre sur-mesure prêts en 30 secondes.
         </h1>
         <p style={{ fontSize:isMobile ? 16 : 19, fontWeight:300, color:v.text2, lineHeight:1.6, maxWidth:540, margin:'0 auto 44px' }}>
-          Postulez en un clic sur l'offre officielle. Offres France Travail et Adzuna réunies, CV adapté par l'IA à chaque annonce.
+          Postulez en un clic sur l'offre officielle. Offres France Travail, La Bonne Alternance et Adzuna réunies, CV adapté par l'IA à chaque annonce.
         </p>
 
         <div style={{ display:'flex', flexDirection:'column', alignItems:'center', gap:10 }}>
@@ -190,9 +190,9 @@ export default function HomeClient() {
         </div>
         <div style={{ display:'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3,1fr)', gap: isMobile ? 20 : 24 }}>
           {([
-            { num:'01', icon:'🔍', title:'Trouve une offre',        desc:'Recherche parmi des milliers d\'offres France Travail et Adzuna en France.' },
+            { num:'01', icon:'🔍', title:'Trouve une offre',        desc:'Recherche parmi des milliers d\'offres France Travail, La Bonne Alternance et Adzuna en France.' },
             { num:'02', icon:'⚡', title:'Génère ton CV en 1 clic', desc:'L\'IA analyse l\'offre et adapte ton CV et ta lettre de motivation en quelques secondes.' },
-            { num:'03', icon:'📩', title:'Postule en un clic',      desc:'Télécharge ton CV et postule en un clic sur l’offre officielle (France Travail ou site du recruteur).' },
+            { num:'03', icon:'📩', title:'Postule en un clic',      desc:'Télécharge ton CV et postule en un clic sur l’offre officielle (France Travail, La Bonne Alternance ou site du recruteur).' },
           ] as {num:string;icon:string;title:string;desc:string}[]).map(step => (
             <div key={step.num} style={{ textAlign:'center', padding: isMobile ? '24px 20px' : '32px 24px', background:v.white, borderRadius:18, border:`1px solid ${v.line}`, boxShadow:v.shadow }}>
               <div style={{ fontSize:11, fontWeight:700, letterSpacing:'.1em', color:'#2563eb', marginBottom:14 }}>{step.num}</div>
@@ -212,7 +212,7 @@ export default function HomeClient() {
             <BCIcon><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" width={22} height={22}><path d="M2 7l9-4 9 4-9 4-9-4z"/><path d="M2 12l9 4 9-4"/><path d="M2 17l9 4 9-4"/></svg></BCIcon>
             <BCTitle>Sources Unifiées</BCTitle>
             <div style={{ display:'flex', flexWrap:'wrap', gap:5, margin:'12px 0 10px' }}>
-              {['France Travail','Adzuna'].map(s=><SrcPill key={s} label={s} />)}
+              {['France Travail','La Bonne Alternance','Adzuna'].map(s=><SrcPill key={s} label={s} />)}
             </div>
             <BCsub>Toutes vos recherches, un seul endroit.</BCsub>
           </BCard>
@@ -262,7 +262,7 @@ export default function HomeClient() {
           {([
             ['C\'est vraiment gratuit ?', 'Oui, 1 CV par mois est gratuit, sans carte bancaire. Le Premium à 3,49 €/semaine ou 9,90 €/mois donne accès aux CV illimités, à la lettre de motivation IA et aux templates Moderne et Minimaliste.'],
             ['Est-ce que l\'IA invente des informations ?', 'Non. L\'IA reformule uniquement ce que tu as renseigné dans ton profil. Elle n\'invente jamais de compétences ou d\'expériences que tu n\'as pas.'],
-            ['Quelles sources d\'offres sont disponibles ?', 'Drop-Job agrège les offres de France Travail et Adzuna, soit plusieurs centaines de milliers d\'offres en France.'],
+            ['Quelles sources d\'offres sont disponibles ?', 'Drop-Job agrège les offres de France Travail, La Bonne Alternance et Adzuna, sans doublons, soit plusieurs centaines de milliers d\'offres d\'emploi et d\'alternance en France.'],
             ['Mes données sont-elles sécurisées ?', 'Oui. Tes données sont stockées chez Supabase, sur des serveurs situés en Irlande (Union européenne), et ne sont jamais vendues à des tiers.'],
             ['Puis-je annuler mon abonnement Premium ?', 'Oui, à tout moment depuis ton dashboard, sans engagement.'],
           ] as [string, string][]).map(([q, a], i) => {
@@ -321,7 +321,7 @@ export default function HomeClient() {
           <div style={{ textAlign:'center', padding: isMobile ? '32px 20px' : '44px 24px', background:v.white, border:`1px solid ${v.line}`, borderRadius:18, boxShadow:v.shadow }}>
             <div style={{ fontSize:15, color:v.text2, marginBottom:18, lineHeight:1.6 }}>Des milliers d&apos;offres vous attendent, filtrables par ville, contrat, salaire et niveau d&apos;études.</div>
             <Link href="/jobs" style={{ display:'inline-block', padding:'12px 26px', borderRadius:100, background:v.blue, color:'#fff', fontSize:15, fontWeight:500, textDecoration:'none', minHeight:44, boxSizing:'border-box' }}>
-              Explorer toutes les offres France Travail et Adzuna →
+              Explorer toutes les offres France Travail, La Bonne Alternance et Adzuna →
             </Link>
           </div>
         )}
@@ -387,7 +387,7 @@ export default function HomeClient() {
             <div style={{ fontSize:42, fontWeight:300, letterSpacing:'-0.04em', lineHeight:1 }}>0€</div>
             <div style={{ fontSize:12, color:v.text2, marginTop:6, marginBottom:20 }}>Pour démarrer, sans limite de durée.</div>
             <ul style={{ listStyle:'none', display:'flex', flexDirection:'column', gap:10, marginBottom:24 }}>
-              {[{l:'Toutes les offres France Travail et Adzuna',ok:true},{l:'1 CV adapté par IA / mois',ok:true},{l:'Template Classique',ok:true},{l:'Filigrane sur les documents',ok:false},{l:'Templates Moderne et Minimaliste',ok:false},{l:'Lettre de motivation illimitée',ok:false}].map(f=>(
+              {[{l:'Toutes les offres France Travail, La Bonne Alternance et Adzuna',ok:true},{l:'1 CV adapté par IA / mois',ok:true},{l:'Template Classique',ok:true},{l:'Filigrane sur les documents',ok:false},{l:'Templates Moderne et Minimaliste',ok:false},{l:'Lettre de motivation illimitée',ok:false}].map(f=>(
                 <li key={f.l} style={{ display:'flex', alignItems:'flex-start', gap:9, fontSize:13, color: f.ok ? v.text2 : v.text3 }}>
                   <div style={{ flexShrink:0, marginTop:1 }}>
                     {f.ok

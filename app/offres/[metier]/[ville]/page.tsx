@@ -38,7 +38,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
     stats.salary ? `salaire médian annoncé ${formatK(stats.salary.median)} brut/an` : '',
     stats.contracts[0] ? `${stats.contracts[0].pct} % en ${stats.contracts[0].label}` : '',
   ].filter(Boolean).join(', ')
-  const description = `Offres d'emploi ${metier.label} à ${ville.label}${details ? ` : ${details}` : ''}. Réunies depuis ${sourcesLabel(jobs)}, avec un CV adapté à chaque offre par l'IA, gratuitement.`
+  const description = `Offres d'emploi ${metier.label} à ${ville.label}${details ? ` : ${details}` : ''}. Réunies depuis France Travail, La Bonne Alternance et Adzuna, avec un CV adapté à chaque offre par l'IA, gratuitement.`
   return {
     title,
     description,
@@ -47,6 +47,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
     // mais ses liens restent suivis. Elle redevient indexable dès qu'il y a des offres.
     ...(jobs.length === 0 ? { robots: { index: false, follow: true } } : {}),
     openGraph: { title, description, url: path, type: 'website', siteName: 'Drop-Job', locale: 'fr_FR' },
+    twitter: { card: 'summary_large_image', title, description },
   }
 }
 
@@ -102,8 +103,8 @@ export default async function OffresMetierVillePage({ params }: { params: Promis
         </h1>
         <p className="mt-2 max-w-2xl text-[15px] font-light text-[#6e6e73]">
           {jobs.length > 0
-            ? `${jobs.length} offres récentes de ${metier.label.toLowerCase()} à ${ville.label} et alentours, réunies depuis ${sourcesLabel(jobs)}, sans doublons. Pour chacune, Drop-Job adapte votre CV aux mots-clés de l'annonce en 30 secondes.`
-            : `Les offres de ${metier.label.toLowerCase()} à ${ville.label}, réunies depuis ${sourcesLabel(jobs)}, avec un CV adapté à chaque annonce en 30 secondes.`}
+            ? `${jobs.length} offres récentes de ${metier.label.toLowerCase()} à ${ville.label} et alentours, réunies depuis France Travail, La Bonne Alternance et Adzuna, sans doublons. Pour chacune, Drop-Job adapte votre CV aux mots-clés de l'annonce en 30 secondes.`
+            : `Les offres de ${metier.label.toLowerCase()} à ${ville.label}, réunies depuis France Travail, La Bonne Alternance et Adzuna, avec un CV adapté à chaque annonce en 30 secondes.`}
         </p>
 
         {modele && (
@@ -307,10 +308,3 @@ function MarcheSection({ metierLabel, villeLabel, stats, modele }: {
   )
 }
 
-// Sources réellement présentes sur la page (La Bonne Alternance n'apparaît
-// que lorsqu'elle a fourni des offres)
-function sourcesLabel(jobs: { source: string }[]): string {
-  const names = ['France Travail', 'Adzuna']
-  if (jobs.some(j => j.source === 'La Bonne Alternance')) names.splice(1, 0, 'La Bonne Alternance')
-  return names.length > 2 ? `${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}` : names.join(' et ')
-}

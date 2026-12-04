@@ -69,7 +69,7 @@ export default function CGUPage() {
             Conditions Générales d'Utilisation
           </h1>
           <p style={{ fontSize: 14, color: s.text2, marginBottom: 40 }}>
-            Dernière mise à jour : 12 novembre 2026
+            Dernière mise à jour : 4 décembre 2026
           </p>
 
           <Section title="Éditeur / Vendeur">
@@ -178,7 +178,7 @@ export default function CGUPage() {
               L'Éditeur s'efforce d'assurer la disponibilité du Service mais ne peut garantir une disponibilité ininterrompue ou sans erreur. Des interruptions de service peuvent survenir pour maintenance, mise à jour ou en cas de force majeure.
             </P>
             <P>
-              L'Éditeur décline toute responsabilité quant à la pertinence, l'exactitude ou l'exhaustivité des offres d'emploi agrégées depuis des sources tierces (France Travail, etc.), dont il n'est pas l'auteur.
+              L'Éditeur décline toute responsabilité quant à la pertinence, l'exactitude ou l'exhaustivité des offres d'emploi agrégées depuis des sources tierces (France Travail, La Bonne Alternance, Adzuna), dont il n'est pas l'auteur.
             </P>
             <P>
               Les CV générés par intelligence artificielle sont fournis à titre d'outil d'aide à la rédaction. L'Éditeur ne saurait être tenu responsable du résultat obtenu lors de candidatures effectuées sur la base de ces documents.

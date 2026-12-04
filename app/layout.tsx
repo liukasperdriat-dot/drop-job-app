@@ -28,7 +28,7 @@ export const metadata: Metadata = {
   metadataBase: new URL('https://www.drop-job.fr'),
   title: 'Drop-Job — CV et lettre sur-mesure en 30 secondes',
   description:
-    "Trouvez votre emploi idéal avec Drop-Job. Offres France Travail et Adzuna réunies. L'IA génère votre CV adapté pour chaque offre en un clic.",
+    "Trouvez votre emploi ou votre alternance avec Drop-Job. Offres France Travail, La Bonne Alternance et Adzuna réunies. L'IA génère votre CV adapté pour chaque offre en un clic.",
   manifest: '/manifest.json',
   icons: {
     icon: [
@@ -40,7 +40,11 @@ export const metadata: Metadata = {
   },
   // Aperçus de partage : image générée par app/opengraph-image.tsx (et par page
   // métier × ville) ; X reprend la même image en grand format.
-  twitter: { card: 'summary_large_image' },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Drop-Job — CV et lettre sur-mesure en 30 secondes',
+    description: "Trouvez votre emploi ou votre alternance avec Drop-Job. Offres France Travail, La Bonne Alternance et Adzuna réunies. L'IA génère votre CV adapté pour chaque offre en un clic.",
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
