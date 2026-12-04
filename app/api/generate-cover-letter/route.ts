@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import OpenAI from 'openai'
 import { consumeAiUsage } from '@/lib/ai-usage'
 import { letterToText, type LetterParts } from '@/lib/letter'
+import { parseOfferBody, companyForPrompt } from '@/lib/job-offer'
 
 // Lettre de motivation au format professionnel complet.
 // - Premium : lettre entière (texte + blocs pour l'aperçu et le PDF).
@@ -57,13 +58,12 @@ export async function POST(request: Request) {
       .maybeSingle()
     const isPremium = account?.is_premium === true
 
-    const body = await request.json().catch(() => ({}))
-    const jobTitle = cleanText(body?.jobTitle, 200)
-    const company = cleanText(body?.company, 200)
-    const jobDescription = cleanText(body?.jobDescription, 12000)
-    if (!jobTitle || !company || !jobDescription) {
-      return NextResponse.json({ error: 'Poste, entreprise et description de l’offre sont nécessaires.' }, { status: 400 })
-    }
+    // Offre de la liste ou annonce externe collée : même validation partagée
+    const parsed = parseOfferBody(await request.json().catch(() => null))
+    if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 })
+    const offer = parsed.offer
+    const { jobTitle, company } = offer
+    const jobDescription = offer.jobDescription.slice(0, 12000)
 
     const { data: p, error: spError } = await supabase
       .from('user_profiles')
@@ -75,7 +75,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Profil introuvable. Complétez votre profil avant de générer une lettre.' }, { status: 404 })
     }
 
-    if (!isPremium && !(await consumeAiUsage(user.id, 'letter_preview', FREE_PREVIEWS_PER_DAY, 24 * 60 * 60 * 1000))) {
+    // Aperçu gratuit réservé avant l'appel à l'IA, rendu si la génération échoue
+    const ticket = isPremium ? null : await consumeAiUsage(user.id, 'letter_preview', FREE_PREVIEWS_PER_DAY, 24 * 60 * 60 * 1000)
+    if (ticket === false) {
       return NextResponse.json(
         { error: 'LIMIT_REACHED', message: 'Vous avez atteint la limite d’aperçus gratuits pour aujourd’hui. Passez Premium pour des lettres complètes et illimitées.' },
         { status: 429 }
@@ -90,7 +92,7 @@ export async function POST(request: Request) {
 
     const userPrompt = `=== OFFRE CIBLE ===
 Poste : ${jobTitle}
-Entreprise : ${company}
+Entreprise : ${companyForPrompt(offer)}
 Description :
 ${jobDescription}
 
@@ -105,8 +107,12 @@ ${experiences}
 Formation :
 ${education}`
 
+    const refund = async () => { if (ticket) await ticket.release() }
+
     const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
-    const completion = await openai.chat.completions.create({
+    let completion: OpenAI.Chat.Completions.ChatCompletion
+    try {
+      completion = await openai.chat.completions.create({
       model: 'gpt-4o-mini',
       temperature: 0.5,
       max_tokens: 1500,
@@ -115,18 +121,24 @@ ${education}`
         { role: 'system', content: SYSTEM_PROMPT },
         { role: 'user', content: userPrompt },
       ],
-    })
+      })
+    } catch (err) {
+      await refund()
+      throw err
+    }
 
     let raw: { paragraphs?: unknown; closing?: unknown }
     try {
       raw = JSON.parse(completion.choices[0]?.message?.content || '{}')
     } catch {
+      await refund()
       return NextResponse.json({ error: 'La génération de la lettre a échoué. Réessayez.' }, { status: 502 })
     }
     const paragraphs = Array.isArray(raw.paragraphs)
       ? raw.paragraphs.map(x => cleanText(x)).filter(Boolean).slice(0, 6)
       : []
     if (paragraphs.length === 0) {
+      await refund()
       return NextResponse.json({ error: 'La génération de la lettre a échoué. Réessayez.' }, { status: 502 })
     }
 
@@ -135,7 +147,8 @@ ${education}`
     const city = cleanText(p.location, 120).split(',')[0].trim()
     const parts: LetterParts = {
       sender: [name, cleanText(p.location, 120), cleanText(p.phone, 40), cleanText(p.email, 160)].filter(Boolean),
-      recipient: [company, 'Service recrutement'],
+      // Annonce externe sans entreprise précisée : pas de destinataire inventé
+      recipient: company ? [company, 'Service recrutement'] : ['Service recrutement'],
       placeDate: city ? `${city}, le ${frenchDate()}` : `Le ${frenchDate()}`,
       subject: `Objet : Candidature au poste de ${jobTitle}`,
       salutation: 'Madame, Monsieur,',

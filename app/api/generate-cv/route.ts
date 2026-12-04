@@ -4,6 +4,7 @@ import OpenAI from 'openai'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { currentCvCount } from '@/lib/quota'
 import { trackConversion } from '@/lib/analytics/server'
+import { parseOfferBody, companyForPrompt } from '@/lib/job-offer'
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
 
@@ -75,14 +76,13 @@ export async function POST(request: Request) {
     if (!quota.is_premium && cvCount >= 1) return quotaExceeded()
 
     // ── Offre ─────────────────────────────────────────────────────────────
-    const body = await request.json().catch(() => null) as { jobTitle?: unknown; company?: unknown; jobDescription?: unknown } | null
-    const field = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
-    const jobTitle = field(body?.jobTitle, 200)
-    const company = field(body?.company, 200)
-    const jobDescription = field(body?.jobDescription, 15000)
-    if (!jobTitle || !company || !jobDescription) {
-      return NextResponse.json({ error: 'Renseignez le poste, l’entreprise et la description de l’offre.' }, { status: 400 })
-    }
+    // Offre de la liste ou annonce externe collée : même validation partagée,
+    // vérifiée AVANT toute réservation du quota. L'origine ne change rien aux
+    // règles de quota, de restitution ni de suivi.
+    const parsed = parseOfferBody(await request.json().catch(() => null))
+    if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 })
+    const offer = parsed.offer
+    const { jobTitle, jobDescription } = offer
 
     // ── Profil structuré ──────────────────────────────────────────────────
 
@@ -144,7 +144,8 @@ export async function POST(request: Request) {
 
 === OFFRE CIBLE ===
 Poste : ${jobTitle}
-Entreprise : ${company}
+Entreprise : ${companyForPrompt(offer)}
+Origine de l'annonce : ${offer.source === 'externe' ? 'collée par le candidat depuis un autre site (texte brut, peut contenir du texte de page parasite : ignore-le)' : 'offre agrégée Drop-Job'}
 Description :
 ${jobDescription}
 
@@ -240,7 +241,7 @@ Réponds avec cette structure JSON exacte :
 
     cv.watermark = !quota.is_premium
 
-    await trackConversion('cv_generated', user.id, { premium: !!quota.is_premium })
+    await trackConversion('cv_generated', user.id, { premium: !!quota.is_premium, source: offer.source })
 
     return NextResponse.json({ cv, isPremium: quota.is_premium })
 

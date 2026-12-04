@@ -6,6 +6,7 @@ import { Suspense } from 'react'
 import { PAYMENT_REASSURANCE, PRICES, pricingUrl, usePremiumCheckout, type BillingPeriod } from '@/lib/premium-link'
 import { peekPendingJob, markPendingJobGenerated, peekOfferDraft } from '@/lib/cv-link'
 import type { LetterParts } from '@/lib/letter'
+import { OFFER_LIMITS, offerProblems, externalOfferId, type OfferSource } from '@/lib/job-offer'
 import SiteHeader from '@/components/SiteHeader'
 
 type Template = 'classique' | 'moderne' | 'minimaliste'
@@ -41,7 +42,7 @@ const CV_STATE_MAX_AGE = 60 * 60 * 1000
 type PaymentState = 'idle' | 'confirming' | 'active' | 'delayed'
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
-type SavedCvState = { at: number; cv: unknown; letterParts: LetterParts | null; jobTitle?: string; company?: string; jobDescription?: string }
+type SavedCvState = { at: number; cv: unknown; letterParts: LetterParts | null; jobTitle?: string; company?: string; jobDescription?: string; offerMode?: OfferSource }
 function readSavedCvState(): SavedCvState | null {
   try {
     const raw = typeof window === 'undefined' ? null : sessionStorage.getItem(CV_STATE_KEY)
@@ -52,6 +53,8 @@ function readSavedCvState(): SavedCvState | null {
     return {
       at: saved.at, cv: saved.cv, letterParts: saved.letterParts ?? null,
       jobTitle: text(saved.jobTitle), company: text(saved.company), jobDescription: text(saved.jobDescription),
+      // Sauvegardes antérieures à l'offre externe : offre de la liste
+      offerMode: saved.offerMode === 'externe' ? 'externe' : 'liste',
     }
   } catch {
     return null
@@ -144,12 +147,35 @@ function CVPageInner() {
 
   // CV et offre gardés pendant le paiement Stripe : retrouvés au retour
   const [savedCvState] = useState(readSavedCvState)
-  const [jobTitle, setJobTitle]         = useState(params.get('title') || savedCvState?.jobTitle || '')
-  const [company, setCompany]           = useState(params.get('company') || savedCvState?.company || '')
+  const hasListOffer = !!(params.get('title') || pending)
+  const savedMode: OfferSource | null = savedCvState?.offerMode ?? null
+  const fromSaved = (mode: OfferSource, key: 'jobTitle' | 'company' | 'jobDescription') =>
+    savedMode === mode ? savedCvState?.[key] || '' : ''
+
+  // Deux origines d'offre : choisie dans la liste Drop-Job, ou annonce collée
+  // depuis un autre site (LinkedIn, Indeed…). Chacune garde ses propres champs,
+  // pour pouvoir passer de l'une à l'autre sans rien perdre.
+  const [offerMode, setOfferMode] = useState<OfferSource>(() =>
+    hasListOffer ? 'liste' : savedMode ?? 'externe')
+
+  // Offre de la liste
+  const [jobTitle, setJobTitle]         = useState(params.get('title') || fromSaved('liste', 'jobTitle'))
+  const [company, setCompany]           = useState(params.get('company') || fromSaved('liste', 'company'))
   const [jobDescription, setJobDescription] = useState(() =>
-    params.get('description') || pending?.description || savedCvState?.jobDescription ||
+    params.get('description') || pending?.description || fromSaved('liste', 'jobDescription'))
+
+  // Offre externe collée
+  const [extTitle, setExtTitle]             = useState(() => fromSaved('externe', 'jobTitle'))
+  const [extCompany, setExtCompany]         = useState(() => fromSaved('externe', 'company'))
+  const [extDescription, setExtDescription] = useState(() =>
+    fromSaved('externe', 'jobDescription') ||
     // Offre collée dans l'outil « Score ATS » (sans offre choisie dans la liste)
-    (params.get('title') ? '' : peekOfferDraft()))
+    (hasListOffer ? '' : peekOfferDraft()))
+
+  // Offre réellement envoyée aux générations (CV, lettre) et aux téléchargements
+  const offer = offerMode === 'externe'
+    ? { jobTitle: extTitle, company: extCompany, jobDescription: extDescription, source: 'externe' as const }
+    : { jobTitle, company, jobDescription, source: 'liste' as const }
 
   const [profileData, setProfileData]   = useState<any>(null)
 
@@ -192,7 +218,8 @@ function CVPageInner() {
     try {
       sessionStorage.setItem(CV_STATE_KEY, JSON.stringify({
         at: Date.now(), cv, letterParts: letterLocked ? null : letterParts,
-        jobTitle, company, jobDescription: jobDescription.slice(0, 15000),
+        jobTitle: offer.jobTitle, company: offer.company,
+        jobDescription: offer.jobDescription.slice(0, OFFER_LIMITS.description), offerMode,
       }))
     } catch { /* stockage indisponible : le CV sera à régénérer */ }
   }
@@ -312,7 +339,7 @@ function CVPageInner() {
       const res = await fetch('/api/generate-cv', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ jobTitle, company, jobDescription }),
+        body: JSON.stringify(offer),
       })
       const data = await res.json().catch(() => ({ error: 'La génération a pris trop de temps ou a échoué. Réessayez.' }))
       if (data.error === 'QUOTA_EXCEEDED') { openUpsell('quota'); return }
@@ -320,12 +347,30 @@ function CVPageInner() {
       setCv(data.cv)
       setCvCount(c => c + 1)
       markPendingJobGenerated()
+      if (offer.source === 'externe') saveExternalApplication(offer)
     } catch {
       setError('Connexion impossible. Vérifiez votre accès à Internet puis réessayez.')
     } finally {
       generatingRef.current = false
       setLoading(false)
     }
+  }
+
+  // Offre externe : ajoutée aux candidatures du tableau de bord après la génération,
+  // avec un identifiant synthétique stable (la même annonce n'est ajoutée qu'une fois)
+  async function saveExternalApplication(o: { jobTitle: string; company: string; jobDescription: string }) {
+    try {
+      await fetch('/api/applications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          job_id: await externalOfferId(o),
+          job_title: o.jobTitle.trim(),
+          company: o.company.trim() || 'Offre externe',
+          source: 'externe',
+        }),
+      })
+    } catch { /* l'historique est secondaire : le CV reste généré */ }
   }
 
   async function handleDownloadPDF() {
@@ -335,7 +380,7 @@ function CVPageInner() {
       const { downloadCV } = await import('./pdf-templates')
       // Statut actuel (et non celui du moment de la génération) : après un passage
       // en Premium, le CV déjà généré se télécharge sans mention ni restriction de modèle.
-      await downloadCV(isPremium ? template : 'classique', { ...cv, watermark: !isPremium }, { ...profileData, photo_url: photoUrl }, company)
+      await downloadCV(isPremium ? template : 'classique', { ...cv, watermark: !isPremium }, { ...profileData, photo_url: photoUrl }, offer.company)
       if (!isPremium) openUpsell('download')
     } catch (err) {
       console.error('[cv] téléchargement PDF', err)
@@ -387,7 +432,7 @@ function CVPageInner() {
       const res = await fetch('/api/generate-cover-letter', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ jobTitle, company, jobDescription }),
+        body: JSON.stringify(offer),
       })
       const data = await res.json().catch(() => ({ error: 'La génération a pris trop de temps ou a échoué. Réessayez.' }))
       if (data.error || !data.parts) { setLetterError(data.message || data.error || 'La génération a échoué. Réessayez.'); return }
@@ -415,7 +460,7 @@ function CVPageInner() {
     setLetterDownloading(true)
     try {
       const { downloadLetter } = await import('./pdf-templates')
-      await downloadLetter(letterParts, company)
+      await downloadLetter(letterParts, offer.company)
     } catch (err) {
       console.error('[cv] téléchargement lettre', err)
       setLetterError('Le téléchargement de la lettre a échoué. Réessayez, ou copiez le texte.')
@@ -424,17 +469,10 @@ function CVPageInner() {
     }
   }
 
-  const canGenerate =
-    !loading &&
-    !!jobTitle && !!company && !!jobDescription &&
-    profileState === 'loaded'
-
   // Champs à remplir avant de pouvoir générer (affiché sous le bouton)
-  const missingFields = [
-    !jobTitle.trim() && 'le poste visé',
-    !company.trim() && "l'entreprise",
-    !jobDescription.trim() && "la description de l'offre",
-  ].filter(Boolean) as string[]
+  const missingFields = offerProblems(offer)
+  const canGenerate = !loading && missingFields.length === 0 && profileState === 'loaded'
+  const extLength = extDescription.trim().length
 
   return (
     <div style={{ minHeight: '100vh', background: v.bg, fontFamily: "var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif", WebkitFontSmoothing: 'antialiased' as any }}>
@@ -512,24 +550,77 @@ function CVPageInner() {
 
           {/* ── FORM CARD ─────────────────────────────────────────────────── */}
           <div style={{ background: v.white, borderRadius: 18, border: `1px solid ${v.line}`, padding: '28px 26px', boxShadow: v.shadow, display: 'flex', flexDirection: 'column', gap: 18 }}>
-            <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase' as any, color: v.text3 }}>Informations</div>
+            <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase' as any, color: v.text3 }}>Offre visée</div>
 
-            <Field label="Poste visé">
-              <input type="text" value={jobTitle} onChange={e => setJobTitle(e.target.value)} placeholder="ex : Développeur React Senior" style={inputStyle} />
-            </Field>
+            {/* Origine de l'offre */}
+            <div role="group" aria-label="Origine de l'offre" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4, padding: 4, borderRadius: 12, background: v.bg, border: `1px solid ${v.line}` }}>
+              {([['liste', 'Offre Drop-Job'], ['externe', 'Coller une offre externe']] as const).map(([mode, label]) => {
+                const active = offerMode === mode
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => { setOfferMode(mode); setError('') }}
+                    style={{ minHeight: 40, padding: '8px 10px', borderRadius: 9, border: 'none', background: active ? v.white : 'transparent', boxShadow: active ? v.shadow : 'none', color: active ? v.text : v.text2, fontSize: 13, fontWeight: active ? 600 : 500, cursor: 'pointer', fontFamily: 'inherit', lineHeight: 1.25 }}
+                  >
+                    {label}
+                  </button>
+                )
+              })}
+            </div>
 
-            <Field label="Entreprise">
-              <input type="text" value={company} onChange={e => setCompany(e.target.value)} placeholder="ex : Contentsquare" style={inputStyle} />
-            </Field>
+            {offerMode === 'liste' ? (
+              <>
+                <Field label="Poste visé">
+                  <input type="text" value={jobTitle} onChange={e => setJobTitle(e.target.value)} placeholder="ex : Développeur React Senior" style={inputStyle} maxLength={OFFER_LIMITS.title} />
+                </Field>
 
-            <Field label="Description de l'offre">
-              <textarea value={jobDescription} onChange={e => setJobDescription(e.target.value)} placeholder="Collez la description de l'offre ici…" rows={6} style={textareaStyle} />
-              {!jobDescription.trim() && (
-                <a href="/jobs" style={{ display: 'inline-block', marginTop: 6, fontSize: 12, color: v.blue, textDecoration: 'none', fontWeight: 500 }}>
-                  Pas d&apos;offre sous la main ? Choisir parmi les offres du moment →
-                </a>
-              )}
-            </Field>
+                <Field label="Entreprise">
+                  <input type="text" value={company} onChange={e => setCompany(e.target.value)} placeholder="ex : Contentsquare" style={inputStyle} maxLength={OFFER_LIMITS.company} />
+                </Field>
+
+                <Field label="Description de l'offre">
+                  <textarea value={jobDescription} onChange={e => setJobDescription(e.target.value)} placeholder="Collez la description de l'offre ici…" rows={6} style={textareaStyle} maxLength={OFFER_LIMITS.description} />
+                  {!jobDescription.trim() && (
+                    <a href="/jobs" style={{ display: 'inline-block', marginTop: 6, fontSize: 12, color: v.blue, textDecoration: 'none', fontWeight: 500 }}>
+                      Pas d&apos;offre sous la main ? Choisir parmi les offres du moment →
+                    </a>
+                  )}
+                </Field>
+              </>
+            ) : (
+              <>
+                <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5, color: v.text2 }}>
+                  Une annonce vue sur LinkedIn, Indeed, Welcome to the Jungle ou un site carrière ? Collez son texte : le CV et la lettre sont adaptés à ses mots-clés, comme pour une offre Drop-Job.
+                </p>
+
+                <Field label="Intitulé du poste *">
+                  <input type="text" value={extTitle} onChange={e => setExtTitle(e.target.value)} placeholder="ex : Chargée de communication" style={inputStyle} maxLength={OFFER_LIMITS.title} autoComplete="off" />
+                </Field>
+
+                <Field label="Entreprise / lieu (optionnel)">
+                  <input type="text" value={extCompany} onChange={e => setExtCompany(e.target.value)} placeholder="ex : Decathlon, Lille" style={inputStyle} maxLength={OFFER_LIMITS.company} autoComplete="off" />
+                </Field>
+
+                <Field label="Texte de l'annonce *">
+                  <textarea
+                    value={extDescription}
+                    onChange={e => setExtDescription(e.target.value)}
+                    placeholder={"Sur la page de l'annonce, sélectionnez tout le texte (missions, profil recherché, compétences, conditions), copiez-le (Ctrl+C) puis collez-le ici (Ctrl+V).\n\nPlus le texte est complet, plus le CV colle à l'offre."}
+                    rows={9}
+                    style={textareaStyle}
+                    maxLength={OFFER_LIMITS.description}
+                    aria-describedby="ext-count"
+                  />
+                  <div id="ext-count" style={{ marginTop: 6, fontSize: 12, color: extLength >= OFFER_LIMITS.externalMinDescription ? '#1d8348' : v.text3 }}>
+                    {extLength >= OFFER_LIMITS.externalMinDescription
+                      ? `✓ ${extLength.toLocaleString('fr-FR')} caractères`
+                      : `${extLength} / ${OFFER_LIMITS.externalMinDescription} caractères minimum`}
+                  </div>
+                </Field>
+              </>
+            )}
 
             {profileState === 'loading' && (
               <Field label="Votre profil">
@@ -612,7 +703,7 @@ function CVPageInner() {
 
             {!loading && profileState === 'loaded' && missingFields.length > 0 && (
               <p style={{ textAlign: 'center', fontSize: 12, color: v.text3, margin: 0 }}>
-                Complétez {missingFields.join(', ').replace(/, ([^,]*)$/, ' et $1')} pour lancer la génération.
+                Il manque {missingFields.join(', ').replace(/, ([^,]*)$/, ' et $1')} pour lancer la génération.
               </p>
             )}
 
