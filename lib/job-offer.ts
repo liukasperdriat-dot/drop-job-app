@@ -1,7 +1,7 @@
 // Offre visée par une génération de CV ou de lettre, commune au navigateur et au serveur.
 //
 // Deux origines, même pipeline (mêmes quotas, mêmes restitutions, mêmes événements) :
-// - « liste »   : offre choisie parmi les offres agrégées (France Travail, Adzuna) ;
+// - « liste »   : offre choisie parmi les offres agrégées (France Travail, Adzuna, La Bonne Alternance) ;
 // - « externe » : annonce trouvée ailleurs (LinkedIn, Indeed, Welcome to the Jungle…)
 //                 et collée par l'utilisateur. Pas d'identifiant d'offre interne,
 //                 entreprise facultative, texte minimum exigé.

@@ -38,6 +38,8 @@ const FILTERS = [
   { val: 'devops', label: 'DevOps & Cloud' },
 ]
 
+const SOURCE_LABELS = { tout: 'Tout', francetravail: 'France Travail', lba: 'La Bonne Alternance', adzuna: 'Adzuna' } as const
+
 const CONTRACT_TYPES = [
   { code: '', label: 'Tout contrat' },
   { code: 'CDI', label: 'CDI' },
@@ -60,7 +62,7 @@ function JobsPageContent() {
   const [selectedJob, setSelectedJob]   = useState<any>(null)
   const [departement, setDepartement]   = useState('')
   const [distance, setDistance]         = useState(50)
-  const [source, setSource]             = useState<'tout' | 'francetravail' | 'adzuna'>('tout')
+  const [source, setSource]             = useState<'tout' | 'francetravail' | 'lba' | 'adzuna'>('tout')
   const [typeContrat, setTypeContrat]   = useState('')
   const [error, setError]               = useState('')
   const [warning, setWarning]           = useState('')
@@ -85,7 +87,7 @@ function JobsPageContent() {
 
   type Filters = {
     kw: string; loc: string; dept: string; dist: number
-    src: 'tout' | 'francetravail' | 'adzuna'; contrat: string
+    src: 'tout' | 'francetravail' | 'lba' | 'adzuna'; contrat: string
     salary: { min: string; max: string } | null
     niveau: string; debutant: boolean
   }
@@ -147,7 +149,7 @@ function JobsPageContent() {
     searchJobs({ salary: null })
   }
 
-  function handleSourceChange(src: 'tout' | 'francetravail' | 'adzuna') {
+  function handleSourceChange(src: 'tout' | 'francetravail' | 'lba' | 'adzuna') {
     setSource(src)
     setActiveFilter('')
     searchJobs({ src })
@@ -213,7 +215,7 @@ function JobsPageContent() {
         {/* Header */}
         <div style={{ marginBottom: 28 }}>
           <h1 style={{ fontSize: 'clamp(28px,4vw,42px)', fontWeight: 600, letterSpacing: '-0.04em', marginBottom: 6 }}>Offres du moment</h1>
-          <p style={{ fontSize: 15, color: v.text2, fontWeight: 300 }}>Agrégées depuis France Travail et Adzuna.</p>
+          <p style={{ fontSize: 15, color: v.text2, fontWeight: 300 }}>Agrégées depuis France Travail, La Bonne Alternance et Adzuna, sans doublons.</p>
         </div>
 
         {/* Search bar */}
@@ -257,7 +259,7 @@ function JobsPageContent() {
               <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '.07em', textTransform: 'uppercase', color: v.text3, marginBottom: 6 }}>Source</div>
               <div className="scroll-x" style={{ overflowX: 'auto' }}>
                 <div style={{ display: 'inline-flex', background: v.bg2, borderRadius: 100, padding: 3 }}>
-                  {(['tout', 'francetravail', 'adzuna'] as const).map(s => (
+                  {(['tout', 'francetravail', 'lba', 'adzuna'] as const).map(s => (
                     <button
                       key={s}
                       onClick={() => handleSourceChange(s)}
@@ -270,7 +272,7 @@ function JobsPageContent() {
                         transition: 'all .15s', whiteSpace: 'nowrap',
                       }}
                     >
-                      {s === 'tout' ? 'Tout' : s === 'francetravail' ? 'France Travail' : 'Adzuna'}
+                      {SOURCE_LABELS[s]}
                     </button>
                   ))}
                 </div>
@@ -382,7 +384,7 @@ function JobsPageContent() {
               <div>
                 <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '.07em', textTransform: 'uppercase', color: v.text3, marginBottom: 6 }}>Source</div>
                 <div style={{ display: 'flex', background: v.bg2, borderRadius: 100, padding: 3 }}>
-                  {(['tout', 'francetravail', 'adzuna'] as const).map(s => (
+                  {(['tout', 'francetravail', 'lba', 'adzuna'] as const).map(s => (
                     <button
                       key={s}
                       onClick={() => handleSourceChange(s)}
@@ -395,7 +397,7 @@ function JobsPageContent() {
                         transition: 'all .15s',
                       }}
                     >
-                      {s === 'tout' ? 'Tout' : s === 'francetravail' ? 'France Travail' : 'Adzuna'}
+                      {SOURCE_LABELS[s]}
                     </button>
                   ))}
                 </div>

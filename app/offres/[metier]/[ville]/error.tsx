@@ -24,7 +24,7 @@ export default function OffresError({ reset }: { error: Error & { digest?: strin
           {metier && ville ? `Offres ${metier.label.toLowerCase()} à ${ville.label}` : 'Offres d’emploi'}
         </h1>
         <p className="mt-3 text-[15px] text-[#6e6e73]">
-          Les sources d’offres (France Travail, Adzuna) ne répondent pas pour le moment.
+          Les sources d’offres (France Travail, Adzuna, La Bonne Alternance) ne répondent pas pour le moment.
         </p>
         <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <button

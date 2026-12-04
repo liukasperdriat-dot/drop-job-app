@@ -76,7 +76,7 @@ export default function ConfidentialitePage() {
             Politique de Confidentialité
           </h1>
           <p style={{ fontSize: 14, color: s.text2, marginBottom: 12 }}>
-            Dernière mise à jour : 3 décembre 2026
+            Dernière mise à jour : 4 décembre 2026
           </p>
           <p style={{ fontSize: 14, color: s.text2, marginBottom: 40 }}>
             Conforme au Règlement (UE) 2016/679 (RGPD) et à la loi n°78-17 du 6 janvier 1978 modifiée (loi Informatique et Libertés).
@@ -198,7 +198,7 @@ export default function ConfidentialitePage() {
               Aucune donnée n'est vendue à des tiers ni utilisée à des fins publicitaires.
             </P>
             <P>
-              Les recherches d'offres sont transmises à France Travail et Adzuna (mots-clés, ville, filtres) sans aucune donnée vous concernant. Les logos des entreprises sont affichés depuis le service Logo.dev : comme pour toute image chargée depuis un autre site, votre navigateur lui transmet techniquement votre adresse IP.
+              Les recherches d'offres sont transmises à France Travail, Adzuna et La Bonne Alternance (mots-clés, métiers, ville, filtres) sans aucune donnée vous concernant. Les logos des entreprises sont affichés depuis le service Logo.dev : comme pour toute image chargée depuis un autre site, votre navigateur lui transmet techniquement votre adresse IP.
             </P>
           </Section>
 

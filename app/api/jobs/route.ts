@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import { NIVEAUX } from '@/lib/niveaux'
 import { DEPARTEMENTS } from '@/lib/departements'
+import { fetchLbaJobs, isLbaConfigured, romesForKeyword, romesFromFtResults, LbaUnavailableError, type LbaJob } from '@/lib/la-bonne-alternance'
+import { dedupeAcrossSources, allocateBySource } from '@/lib/job-dedup'
 
 export const dynamic = 'force-dynamic'
 
@@ -110,7 +112,7 @@ async function fetchInsee(cityName: string, timeoutMs: number): Promise<string |
   const timeout = setTimeout(() => controller.abort(), timeoutMs)
   try {
     const res = await fetch(
-      `https://geo.api.gouv.fr/communes?nom=${encodeURIComponent(cityName)}&limit=1&fields=code,nom,departement&boost=population`,
+      `https://geo.api.gouv.fr/communes?nom=${encodeURIComponent(cityName)}&limit=1&fields=code,nom,departement,centre&boost=population`,
       { cache: 'no-store', signal: controller.signal }
     )
     if (!res.ok) {
@@ -118,7 +120,10 @@ async function fetchInsee(cityName: string, timeoutMs: number): Promise<string |
       return null
     }
     const data = await res.json()
-    return data[0]?.code ?? null
+    const code: string | null = data[0]?.code ?? null
+    const coords = data[0]?.centre?.coordinates
+    if (code && Array.isArray(coords)) centreCache.set(code, [coords[1], coords[0]])
+    return code
   } finally {
     clearTimeout(timeout)
   }
@@ -142,6 +147,41 @@ async function resolveInseeCode(cityName: string): Promise<string | null> {
     }
   }
   return null
+}
+
+// Centre des communes (latitude, longitude) : La Bonne Alternance cherche autour
+// d'un point GPS. Grandes villes en dur, les autres via geo.api.gouv.fr.
+const CENTRES_CONNUS: Record<string, [number, number]> = {
+  '75056': [48.8589, 2.3470], '13055': [43.2803, 5.3806], '69123': [45.7580, 4.8351], '31555': [43.6007, 1.4328],
+  '06088': [43.7032, 7.2528], '44109': [47.2382, -1.5603], '34172': [43.6100, 3.8742], '67482': [48.5691, 7.7621],
+  '33063': [44.8624, -0.5848], '59350': [50.6311, 3.0468], '35238': [48.1159, -1.6884], '51454': [49.2535, 4.0551],
+  '83137': [43.1364, 5.9334], '42218': [45.4241, 4.3665], '76351': [49.4958, 0.1312], '38185': [45.1842, 5.7155],
+  '21231': [47.3319, 5.0322], '49007': [47.4819, -0.5629], '30189': [43.8322, 4.3429], '69266': [45.7719, 4.8898],
+  '63113': [45.7870, 3.1127], '13001': [43.5360, 5.3879], '29019': [48.4085, -4.4996], '37261': [47.3943, 0.6949],
+  '80021': [49.8987, 2.2847], '87085': [45.8567, 1.2260], '66136': [42.6990, 2.9045], '57463': [49.1048, 6.1962],
+  '25056': [47.2602, 6.0123], '45234': [47.8734, 1.9122], '76540': [49.4412, 1.0912], '68224': [47.7526, 7.3255],
+  '14118': [49.1846, -0.3722], '54395': [48.6881, 6.1734],
+}
+const centreCache = new Map<string, [number, number]>()
+
+async function resolveCentre(codeInsee: string): Promise<[number, number] | null> {
+  const known = CENTRES_CONNUS[codeInsee] ?? centreCache.get(codeInsee)
+  if (known) return known
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 3000)
+  try {
+    const res = await fetch(`https://geo.api.gouv.fr/communes/${codeInsee}?fields=centre`, { cache: 'no-store', signal: controller.signal })
+    if (!res.ok) return null
+    const coords = (await res.json())?.centre?.coordinates
+    if (!Array.isArray(coords)) return null
+    const centre: [number, number] = [coords[1], coords[0]]
+    centreCache.set(codeInsee, centre)
+    return centre
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timeout)
+  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -236,6 +276,7 @@ function mapJob(j: any) {
     salaryMax:   sal?.max ?? null,
     description: j.description || '',
     url:         j.origineOffre?.urlOrigine || '',
+    publishedAt: j.dateCreation || null,
     source:      'France Travail',
     remote:      j.teleTravailLibelle || '',
   }
@@ -272,6 +313,7 @@ function mapAdzunaJob(j: any) {
     debutant:    null,
     description: j.description || '',
     url:         j.redirect_url || '',
+    publishedAt: j.created || null,
     source:      'Adzuna',
     remote:      '',
   }
@@ -444,10 +486,16 @@ export async function GET(request: Request) {
     // Adzuna est écarté quand il ne peut pas respecter un filtre demandé
     const skipAdzuna = debutant || adzunaContratImpossible
     const adzunaNote = debutant
-      ? 'Filtre « Débutant accepté » : seules les offres France Travail sont affichées, Adzuna n’indiquant pas l’expérience demandée.'
+      ? 'Filtre « Débutant accepté » : les offres Adzuna sont masquées, Adzuna n’indiquant pas l’expérience demandée.'
       : adzunaContratImpossible
         ? 'Ce type de contrat n’existe pas chez Adzuna : seules les offres France Travail sont affichées.'
         : undefined
+    // La Bonne Alternance : offres en alternance uniquement, sans salaire indiqué.
+    // Interrogée sans type de contrat ou pour l'alternance, jamais avec un filtre salaire.
+    const lbaCompatible = (!typeContrat || isAlternance) && !salMin && !salMax
+    const lbaNote = typeContrat && !isAlternance
+      ? 'La Bonne Alternance ne publie que des offres en alternance : choisissez « Alternance / Apprentissage » ou « Tout contrat ».'
+      : 'La Bonne Alternance n’indique pas les salaires : retirez le filtre de salaire pour voir ses offres.'
     const adzunaOptions = (limit: number): AdzunaOptions => ({
       keyword: motsCles, location, limit, contractLabel, salMin, salMax,
       departementName, contrat: adzunaContrat, distance,
@@ -461,7 +509,9 @@ export async function GET(request: Request) {
     // Réponse finale : contrôle du salaire sur les montants réels (France Travail ne gère
     // pas le maximum et se trompe sur les salaires annuels saisis comme mensuels)
     // et mise en cache, sauf si la recherche est incomplète (avertissement).
-    const respond = (rawJobs: any[], warning?: string, note?: string) => {
+    // cacheable = false : résultat incomplet sans avertissement affiché (source
+    // d'appoint en panne), recalculé à la recherche suivante
+    const respond = (rawJobs: any[], warning?: string, note?: string, cacheable = true) => {
       const jobs = rawJobs.filter(j => {
         // Offres sans salaire indiqué : retirées seulement si un filtre salaire est demandé
         if (j.salaryMin == null) return !salMin && !salMax
@@ -471,6 +521,7 @@ export async function GET(request: Request) {
         return true
       })
       if (warning) return NextResponse.json(note ? { jobs, warning, note } : { jobs, warning }, { headers: NO_STORE })
+      if (!cacheable) return NextResponse.json(note ? { jobs, note } : { jobs }, { headers: NO_STORE })
       jobsCache.set(cacheKey, { jobs, note, expiresAt: Date.now() + CACHE_TTL })
       return NextResponse.json(note ? { jobs, note } : { jobs }, { headers: CACHE_HEADERS })
     }
@@ -499,44 +550,131 @@ export async function GET(request: Request) {
         ? `La ville « ${location} » ne se trouve pas dans le département choisi : retirez l’un des deux filtres pour voir des offres.`
         : undefined
 
-    // ── Tout : FT (10) + Adzuna (10) en parallèle, tolérant aux pannes ───
+    // Recherche La Bonne Alternance pour des codes ROME (null : tous métiers), autour
+    // de la ville demandée, ou dans le département, ou dans toute la France
+    const searchLba = async (romes: string[] | null, limit: number): Promise<LbaJob[]> => {
+      const centre = codeInsee ? await resolveCentre(codeInsee) : null
+      if (codeInsee && !centre) throw new LbaUnavailableError('centre de la ville introuvable', 'panne')
+      const jobs = await fetchLbaJobs({
+        romes, limit: departement && centre ? 50 : limit,
+        latitude: centre?.[0], longitude: centre?.[1],
+        radiusKm: parseInt(distance, 10) || 30,
+        departement: departement || null,
+      })
+      return jobs.filter(fitsLevel).filter(inDepartement).slice(0, limit)
+    }
+    // Pas de recherche La Bonne Alternance quand la ville n'est pas reconnue (elle
+    // couvrirait toute la France) ou qu'elle contredit le département choisi
+    const lbaPossible = lbaCompatible && isLbaConfigured() && !(location && !codeInsee) && !villeHorsDepartement
+
+    // ── La Bonne Alternance seule ─────────────────────────────────────────
+    if (source === 'lba') {
+      if (!lbaCompatible) return respond([], undefined, lbaNote)
+      if (!isLbaConfigured()) {
+        return NextResponse.json(
+          { jobs: [], note: 'Les offres La Bonne Alternance ne sont pas encore disponibles : choisissez la source « Tout » ou « France Travail ».' },
+          { headers: NO_STORE },
+        )
+      }
+      if (villeWarning) return respond([], villeWarning)
+      try {
+        let romes = romesForKeyword(keyword)
+        if (romes === undefined) {
+          // Mot-clé hors catalogue : métiers déduits des offres France Travail correspondantes
+          const r = await searchFT(buildFTParams({ range: '0-49', motsCles: keyword, codeInsee: null, distance: '', departement: '', typeContrat: '', salMin: null, debutant: false }))
+          const d = r.ok && r.status !== 204 ? await r.json() : {}
+          romes = romesFromFtResults(d.resultats || [])
+          if (!romes.length) return respond([], undefined, `Aucun métier en alternance ne correspond à « ${keyword} » chez La Bonne Alternance : essayez un intitulé plus courant.`)
+        }
+        return respond(await searchLba(romes, 20))
+      } catch (err) {
+        console.error('[LBA seul]', (err as Error).message)
+        return NextResponse.json(
+          { error: 'Le service La Bonne Alternance ne répond pas pour le moment. Réessayez dans un instant, ou choisissez la source « Tout ».' },
+          { status: 502 }
+        )
+      }
+    }
+
+    // ── Tout : France Travail + La Bonne Alternance + Adzuna en parallèle ──
     if (source === 'tout') {
-      // Chaque source est interrogée pour 20 offres : on en garde 10 + 10 quand les deux
-      // répondent, et 20 de celle qui fonctionne si l'autre est écartée ou en panne
+      // Chaque source est interrogée séparément et aucune ne peut bloquer les autres :
+      // une panne, une lenteur (délais courts) ou une source écartée libère ses places.
       const ftParams = buildFTParams({ range: ftRange(20), motsCles, codeInsee, distance, departement, typeContrat, salMin, debutant })
-      const [ftResult, azResult] = await Promise.allSettled([
-        (async () => {
-          const r = await searchFT(ftParams)
-          if (!r.ok) {
-            const body = await r.text()
-            console.error('[FT tout] error', r.status, body.slice(0, 400))
-            throw new Error(`FT ${r.status}`)
-          }
-          const d = r.status === 204 ? {} : await r.json()
-          return (d.resultats || []).map(mapJob).filter(fitsLevel).filter(inDepartement).slice(0, 20)
-        })(),
+      const ftTask = (async () => {
+        const r = await searchFT(ftParams)
+        if (!r.ok) {
+          const body = await r.text()
+          console.error('[FT tout] error', r.status, body.slice(0, 400))
+          throw new Error(`FT ${r.status}`)
+        }
+        const d = r.status === 204 ? {} : await r.json()
+        const resultats: any[] = d.resultats || []
+        return {
+          jobs: resultats.map(mapJob).filter(fitsLevel).filter(inDepartement).slice(0, 20),
+          romes: romesFromFtResults(resultats),
+        }
+      })()
+      // Codes ROME : connus pour les métiers du catalogue (appel immédiat, en parallèle),
+      // sinon déduits des offres France Travail (appel lancé dès leur arrivée)
+      const romesConnus = lbaPossible ? romesForKeyword(keyword) : undefined
+      const lbaTask: Promise<LbaJob[] | null> = !lbaPossible
+        ? Promise.resolve(null)
+        : romesConnus !== undefined
+          ? searchLba(romesConnus, 20)
+          : ftTask.then(
+              ft => (ft.romes.length ? searchLba(ft.romes, 20) : null),
+              () => null, // France Travail en panne : pas de métier à chercher
+            )
+      const [ftResult, azResult, lbaResult] = await Promise.allSettled([
+        ftTask,
         skipAdzuna ? Promise.resolve([]) : fetchAdzunaJobs(adzunaOptions(20)),
+        lbaTask,
       ])
 
-      const ftOk = ftResult.status === 'fulfilled'
-      const azOk = azResult.status === 'fulfilled' && !skipAdzuna
-      const ftAll: any[] = ftResult.status === 'fulfilled' ? ftResult.value : []
-      const azAll: any[] = azResult.status === 'fulfilled' ? azResult.value : []
-      const ftJobs = azOk ? ftAll.slice(0, 10) : ftAll
-      const azJobs = ftOk ? azAll.slice(0, 10) : azAll
       if (ftResult.status === 'rejected') console.warn('[tout] FT failed:', ftResult.reason?.message)
       if (azResult.status === 'rejected') console.warn('[tout] Adzuna failed:', azResult.reason?.message)
-      if (ftResult.status === 'rejected' && azResult.status === 'rejected') {
+      if (lbaResult.status === 'rejected') {
+        const e = lbaResult.reason as Error
+        console.warn('[tout] La Bonne Alternance ignorée:', e?.message)
+      }
+      const ftOk = ftResult.status === 'fulfilled'
+      const azOk = azResult.status === 'fulfilled' && !skipAdzuna
+      const lbaOk = lbaResult.status === 'fulfilled' && lbaResult.value !== null
+      const ftAll: any[] = ftResult.status === 'fulfilled' ? ftResult.value.jobs : []
+      const azAll: any[] = azResult.status === 'fulfilled' ? azResult.value : []
+      const lbaAll: any[] = lbaResult.status === 'fulfilled' && lbaResult.value ? lbaResult.value : []
+
+      if (ftResult.status === 'rejected' && azResult.status === 'rejected' && !lbaAll.length) {
         return NextResponse.json({ error: 'Les services d’offres sont indisponibles. Réessayez dans un instant.' }, { status: 502 })
       }
-      // Une source en panne : on affiche l'autre, sans mettre ce résultat partiel en cache
-      const panne = ftResult.status === 'rejected'
-        ? 'France Travail ne répond pas pour le moment : seules les offres Adzuna sont affichées.'
-        : azResult.status === 'rejected'
-          ? 'Adzuna ne répond pas pour le moment : seules les offres France Travail sont affichées.'
-          : undefined
+
+      // Doublons entre sources : priorité France Travail (offre officielle), puis
+      // La Bonne Alternance (service public), puis Adzuna (agrégateur)
+      const { lists: [ftUniq, lbaUniq, azUniq], removed } = dedupeAcrossSources([ftAll, lbaAll, azAll])
+      if (removed) console.log('[tout] doublons retirés:', removed)
+
+      // Places par source : 10 + 10 (+ 5 en alternance) en recherche générale,
+      // 8 + 8 + 8 pour une recherche d'alternance. Une source absente cède ses places.
+      const quotas = isAlternance ? [8, 8, 8] : [10, 5, 10]
+      const active = [ftOk, lbaOk, azOk]
+      const total = Math.max(20, quotas.reduce((sum, q, i) => sum + (active[i] ? q : 0), 0))
+      const [ftJobs, lbaJobs, azJobs] = allocateBySource([ftUniq, lbaUniq, azUniq], quotas.map((q, i) => (active[i] ? q : 0)), total)
+
+      // Une source principale en panne : avertissement, et pas de mise en cache
+      const panne = !ftOk && !azOk
+        ? 'France Travail et Adzuna ne répondent pas pour le moment : seules les offres La Bonne Alternance sont affichées.'
+        : !ftOk
+          ? 'France Travail ne répond pas pour le moment : les offres France Travail manquent.'
+          : azResult.status === 'rejected'
+            ? 'Adzuna ne répond pas pour le moment : les offres Adzuna manquent.'
+            : undefined
       const warning = villeWarning ?? panne
-      return respond([...ftJobs, ...azJobs], warning, adzunaNote)
+      // La Bonne Alternance en panne ou en pause : rien n'est signalé (source d'appoint),
+      // mais le résultat n'est pas gardé en cache pour la réessayer à la recherche suivante
+      const lbaManque = lbaResult.status === 'rejected'
+      const ordered = isAlternance ? [...ftJobs, ...lbaJobs, ...azJobs] : [...ftJobs, ...azJobs, ...lbaJobs]
+      return respond(ordered, warning, adzunaNote, !lbaManque)
     }
 
     // ── France Travail seul ───────────────────────────────────────────────

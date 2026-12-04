@@ -4,8 +4,8 @@ import { GET as searchJobsRoute } from '@/app/api/jobs/route'
 import { getApplyUrl } from '@/lib/apply-url'
 
 // Offres d'une page SEO « métier × ville », rendues côté serveur.
-// La recherche réutilise exactement la logique de /api/jobs (France Travail +
-// Adzuna), appelée directement sans requête HTTP, et le résultat est mis en
+// La recherche réutilise exactement la logique de /api/jobs (France Travail,
+// La Bonne Alternance et Adzuna, sans doublons), appelée directement sans requête HTTP, et le résultat est mis en
 // cache 1 h (pages régénérées en arrière-plan).
 
 export type PageJob = {
@@ -59,7 +59,7 @@ async function loadJobs(keyword: string, location: string): Promise<PageJob[]> {
   return jobs
 }
 
-const cachedJobs = unstable_cache(loadJobs, ['offres-metier-ville-v2'], { revalidate: 3600 })
+const cachedJobs = unstable_cache(loadJobs, ['offres-metier-ville-v3'], { revalidate: 3600 })
 
 // cache() : generateMetadata et la page partagent le même résultat pendant un rendu
 export const getJobsForPage = cache(async (keyword: string, location: string): Promise<{ jobs: PageJob[]; failed: boolean }> => {

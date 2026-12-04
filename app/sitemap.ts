@@ -8,7 +8,7 @@ const BASE = 'https://www.drop-job.fr'
 // Dates de dernière modification STABLES : Google ignore un lastmod qui change
 // à chaque lecture du sitemap. Mettre à jour la date quand le contenu change.
 const CONTENU_MIS_A_JOUR = new Date('2026-11-27')
-const PAGES_LEGALES_MISES_A_JOUR = new Date('2026-12-03')
+const PAGES_LEGALES_MISES_A_JOUR = new Date('2026-12-04')
 
 export default function sitemap(): MetadataRoute.Sitemap {
 
