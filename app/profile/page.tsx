@@ -184,22 +184,35 @@ export default function ProfilePage() {
     }
   }
 
-  async function handleImport() {
+  function handleImport() {
     if (importText.trim().length < 80) {
       setImportError('Collez le texte complet de votre CV (au moins quelques lignes).')
       return
     }
+    runImport({ headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: importText }) })
+  }
+
+  function handlePdf(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = '' // permet de choisir de nouveau le même fichier
+    if (!file) return
+    if (file.size > 4 * 1024 * 1024) {
+      setImportError('Fichier trop lourd (4 Mo maximum). Copiez plutôt le texte de votre CV dans la zone ci-dessous.')
+      return
+    }
+    const form = new FormData()
+    form.append('file', file)
+    runImport({ body: form })
+  }
+
+  async function runImport(init: RequestInit) {
     const hasData = experiences.length > 0 || education.length > 0 || skills.length > 0
     if (hasData && !window.confirm('Les informations trouvées remplaceront celles déjà saisies. Continuer ?')) return
     setImporting(true)
     setImportError('')
     setImportDone(false)
     try {
-      const res = await fetch('/api/profile/import', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: importText }),
-      })
+      const res = await fetch('/api/profile/import', { method: 'POST', ...init })
       const data = await res.json().catch(() => ({ error: 'La lecture du CV a échoué. Réessayez.' }))
       if (!res.ok || !data.profile) { setImportError(data.error || 'La lecture du CV a échoué. Réessayez.'); return }
       const p = data.profile as ImportedProfile
@@ -336,7 +349,7 @@ export default function ProfilePage() {
           <div className="flex items-start justify-between gap-4">
             <div>
               <h2 className="text-base font-semibold text-gray-900">⚡ Remplissage express par IA</h2>
-              <p className="text-sm text-gray-500">Collez le texte de votre CV actuel ou de votre profil LinkedIn : le formulaire se remplit en 10 secondes.</p>
+              <p className="text-sm text-gray-500">Envoyez votre CV en PDF, ou collez son texte : le formulaire se remplit en 10 secondes.</p>
             </div>
             {!importOpen && (
               <button
@@ -350,6 +363,12 @@ export default function ProfilePage() {
           </div>
           {importOpen && (
             <>
+              <label className={`flex min-h-[48px] w-full items-center justify-center rounded-xl px-4 text-sm font-semibold transition-all focus-within:ring-4 focus-within:ring-blue-200 ${importing ? 'bg-gray-100 text-gray-400 cursor-wait' : 'bg-blue-600 hover:bg-blue-700 text-white cursor-pointer'}`}>
+                {importing ? 'Lecture de votre CV…' : '📄 Importer mon CV en PDF'}
+                <input type="file" accept="application/pdf,.pdf" onChange={handlePdf} disabled={importing} className="sr-only" />
+              </label>
+              {importError && <p role="alert" className="text-sm text-red-600">{importError}</p>}
+              <p className="text-center text-xs text-gray-400">ou collez le texte de votre CV</p>
               <textarea
                 className={`${inp} resize-y`}
                 rows={7}
@@ -358,16 +377,15 @@ export default function ProfilePage() {
                 maxLength={15000}
                 placeholder={'Ouvrez votre CV (Word, PDF…), sélectionnez tout le texte (Ctrl+A), copiez-le puis collez-le ici.\nSur LinkedIn : ouvrez votre profil, sélectionnez et copiez le texte.'}
               />
-              {importError && <p className="text-sm text-red-600">{importError}</p>}
               <button
                 type="button"
                 onClick={handleImport}
                 disabled={importing}
-                className={`w-full py-3 rounded-xl text-sm font-semibold transition-all border-none ${importing ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700 text-white cursor-pointer'}`}
+                className={`w-full py-3 rounded-xl text-sm font-semibold transition-all border-none ${importing ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-blue-50 hover:bg-blue-100 text-blue-700 cursor-pointer'}`}
               >
-                {importing ? 'Lecture de votre CV…' : 'Pré-remplir mon profil'}
+                {importing ? 'Lecture de votre CV…' : 'Pré-remplir avec ce texte'}
               </button>
-              <p className="text-xs text-gray-400">Le texte est analysé par notre IA (OpenAI) pour remplir le formulaire, sans être conservé par Drop-Job. Rien n&apos;est enregistré tant que vous ne cliquez pas sur « Enregistrer ».</p>
+              <p className="text-xs text-gray-400">Votre CV est analysé par notre IA (OpenAI) pour remplir le formulaire, sans être conservé par Drop-Job. Rien n&apos;est enregistré tant que vous ne cliquez pas sur « Enregistrer ».</p>
             </>
           )}
           {importDone && (

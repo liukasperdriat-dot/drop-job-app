@@ -93,12 +93,19 @@ async function handleEvent(admin: Admin, event: Stripe.Event): Promise<Outcome> 
         .update({ is_premium: isPremium })
         .eq('stripe_subscription_id', subscription.id)
       if (error) throw new Error(`mise à jour abonnement : ${error.message}`)
-      return { status: 'processed', note: `${subscription.status} → premium=${isPremium}` }
+      return { status: 'processed', note: `${subscription.status} → premium=${isPremium}${cancellationNote(subscription)}` }
     }
 
     default:
       return { status: 'ignored' }
   }
+}
+
+// Résiliation programmée ou effective : motif choisi dans l'enquête du portail Stripe
+// (ex. too_expensive). Le commentaire libre reste dans Stripe.
+function cancellationNote(subscription: Stripe.Subscription): string {
+  if (!subscription.cancel_at && !subscription.cancel_at_period_end && !subscription.canceled_at) return ''
+  return ` ; résiliation, motif=${subscription.cancellation_details?.feedback ?? 'non précisé'}`
 }
 
 // --- Journal des événements (table stripe_events, voir supabase/stripe-events.sql) ---

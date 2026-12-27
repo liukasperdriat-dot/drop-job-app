@@ -31,12 +31,12 @@ function content(kind: ReminderKind, firstName: string): Content {
     case 'profile_incomplete_d1':
       return {
         subject: 'Votre profil Drop-Job en 10 secondes',
-        preheader: 'Collez votre CV actuel, l’IA remplit votre profil pour vous.',
+        preheader: 'Envoyez votre CV actuel, l’IA remplit votre profil pour vous.',
         title: 'Il ne manque que votre profil',
         paragraphs: [
           hello,
           'Votre compte Drop-Job est prêt, mais votre profil est encore vide : c’est lui qui permet à l’IA d’écrire un CV adapté à chaque offre.',
-          'Le plus rapide : ouvrez votre profil, collez le texte de votre CV actuel ou de votre profil LinkedIn dans « Remplissage express par IA », et le formulaire se remplit tout seul en 10 secondes. Vous n’avez plus qu’à vérifier et enregistrer.',
+          'Le plus rapide : ouvrez votre profil, envoyez votre CV en PDF ou collez son texte dans « Remplissage express par IA », et le formulaire se remplit tout seul en 10 secondes. Vous n’avez plus qu’à vérifier et enregistrer.',
           'Votre premier CV sur-mesure est ensuite gratuit.',
           'Une question ou un blocage ? Répondez simplement à cet e-mail.',
         ],

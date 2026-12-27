@@ -63,6 +63,18 @@ export function PlanButton({ period, label, primary = false }: { period: Billing
   )
 }
 
+// Essayer avant de payer : le plan gratuit est affiché en dernier sur mobile
+export function FreeTrialHint() {
+  const me = useMe()
+  if (me?.isPremium) return null
+  return (
+    <p className="mt-3 text-sm text-[#6e6e73]">
+      Nouveau sur Drop-Job ? Votre premier CV est gratuit, sans carte bancaire.{' '}
+      <Link href={me?.loggedIn ? '/cv' : '/auth/register?next=/cv'} className="font-medium text-[#0071e3] no-underline">Essayer d&apos;abord →</Link>
+    </p>
+  )
+}
+
 export function FreePlanButton() {
   const me = useMe()
   const href = me?.loggedIn ? '/cv' : '/auth/register?next=/cv'

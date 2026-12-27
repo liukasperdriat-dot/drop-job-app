@@ -2,9 +2,10 @@ import { createClient } from '@/lib/supabase/server'
 import { NextResponse } from 'next/server'
 import OpenAI from 'openai'
 import { consumeAiUsage } from '@/lib/ai-usage'
+import { readPdfText } from '@/lib/cv-pdf'
 
-// Remplissage express du profil : l'utilisateur colle le texte de son CV
-// (ou de son profil LinkedIn), l'IA en extrait les informations structurées.
+// Remplissage express du profil : l'utilisateur envoie son CV en PDF ou colle
+// son texte (ou celui de son profil LinkedIn), l'IA en extrait les informations structurées.
 // Rien n'est enregistré ici : le formulaire est pré-rempli, l'utilisateur
 // vérifie puis enregistre lui-même.
 
@@ -97,8 +98,17 @@ export async function POST(request: Request) {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return NextResponse.json({ error: 'Non connecté' }, { status: 401 })
 
-    const body = await request.json().catch(() => ({}))
-    const text = typeof body?.text === 'string' ? body.text.trim() : ''
+    let text = ''
+    if (request.headers.get('content-type')?.includes('multipart/form-data')) {
+      const file = (await request.formData().catch(() => null))?.get('file')
+      if (!(file instanceof File)) return NextResponse.json({ error: 'Aucun fichier reçu. Réessayez.' }, { status: 400 })
+      const pdf = await readPdfText(new Uint8Array(await file.arrayBuffer()), MIN_CHARS)
+      if (!pdf.ok) return NextResponse.json({ error: pdf.error }, { status: 422 })
+      text = pdf.text.slice(0, MAX_CHARS)
+    } else {
+      const body = await request.json().catch(() => ({}))
+      text = typeof body?.text === 'string' ? body.text.trim() : ''
+    }
     if (text.length < MIN_CHARS) {
       return NextResponse.json({ error: 'Collez le texte complet de votre CV (au moins quelques lignes).' }, { status: 400 })
     }

@@ -649,7 +649,7 @@ function CVPageInner() {
               <Field label="Votre profil">
                 <div style={{ padding: '16px 18px', borderRadius: 10, border: '1.5px dashed rgba(0,0,0,0.14)', background: 'rgba(0,0,0,0.01)', textAlign: 'center' as any }}>
                   <div style={{ fontSize: 13, color: v.text2, fontWeight: 500, marginBottom: 4 }}>Crée d'abord ton profil pour générer un CV</div>
-                  <div style={{ fontSize: 12, color: v.text3, marginBottom: 10 }}>Colle ton CV actuel : l'IA remplit tout en quelques secondes. Ton offre t'attendra ici.</div>
+                  <div style={{ fontSize: 12, color: v.text3, marginBottom: 10 }}>Envoie ton CV en PDF ou colle son texte : l'IA remplit tout en quelques secondes. Ton offre t'attendra ici.</div>
                   <button onClick={goToProfile} style={{ padding: '9px 20px', borderRadius: 100, background: v.blue, color: '#fff', border: 'none', fontSize: 13, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' }}>
                     Créer mon profil →
                   </button>

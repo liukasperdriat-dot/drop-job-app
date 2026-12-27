@@ -3,7 +3,7 @@ import type { Metadata } from 'next'
 import SiteHeader from '@/components/SiteHeader'
 import SiteFooter from '@/components/SiteFooter'
 import JsonLd, { breadcrumb, SITE_URL } from '@/components/JsonLd'
-import { FreePlanButton, PlanButton, PricingNotice } from './PricingClient'
+import { FreePlanButton, FreeTrialHint, PlanButton, PricingNotice } from './PricingClient'
 
 export const metadata: Metadata = {
   title: 'Tarifs Drop-Job Premium : CV et lettres illimités dès 3,49 € | Drop-Job',
@@ -99,6 +99,7 @@ export default function PricingPage() {
           <p className="mt-3 text-base font-light text-[#6e6e73] sm:text-lg">
             Postulez plus vite et mieux : autant de CV et de lettres que d&apos;offres, prêts en moins de 30 secondes.
           </p>
+          <FreeTrialHint />
         </div>
 
         {/* Mobile : l'offre recommandée en premier */}
