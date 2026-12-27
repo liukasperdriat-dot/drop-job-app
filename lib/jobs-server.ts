@@ -6,7 +6,7 @@ import { getApplyUrl } from '@/lib/apply-url'
 // Offres d'une page SEO « métier × ville », rendues côté serveur.
 // La recherche réutilise exactement la logique de /api/jobs (France Travail,
 // La Bonne Alternance et Adzuna, sans doublons), appelée directement sans requête HTTP, et le résultat est mis en
-// cache 1 h (pages régénérées en arrière-plan).
+// cache 24 h (pages régénérées en arrière-plan), ou 1 h s'il manque une source.
 
 export type PageJob = {
   id: string
@@ -48,18 +48,41 @@ function toPageJob(j: RawJob): PageJob {
   }
 }
 
-async function loadJobs(keyword: string, location: string): Promise<PageJob[]> {
+async function loadJobs(keyword: string, location: string): Promise<{ jobs: PageJob[]; partial: boolean }> {
   const params = new URLSearchParams({ keyword, location, source: 'tout' })
   const res = await searchJobsRoute(new Request(`http://localhost/api/jobs?${params}`))
-  const data = (await res.json()) as { jobs?: RawJob[]; error?: string }
+  const data = (await res.json()) as { jobs?: RawJob[]; error?: string; warning?: string }
   const jobs = (data.jobs || []).map(toPageJob).filter(j => j.title)
   // Aucune offre à cause d'une panne : on lève une erreur pour ne pas mettre
   // ce résultat vide en cache (la page affiche alors un lien vers la recherche)
   if (jobs.length === 0 && data.error) throw new Error(data.error)
-  return jobs
+  // Avertissement = une source principale (France Travail, Adzuna) n'a pas répondu
+  return { jobs, partial: !!data.warning }
 }
 
-const cachedJobs = unstable_cache(loadJobs, ['offres-metier-ville-v3'], { revalidate: 86400 })
+class PartialResultError extends Error {}
+
+// Résultat complet : gardé 24 h. Résultat incomplet : une erreur empêche sa mise en
+// cache, et Next.js garde la dernière liste complète s'il en a une.
+const cachedCompleteJobs = unstable_cache(async (keyword: string, location: string) => {
+  const { jobs, partial } = await loadJobs(keyword, location)
+  if (partial) throw new PartialResultError('une source ne répond pas')
+  return jobs
+}, ['offres-metier-ville-v4'], { revalidate: 86400 })
+
+// Pas encore de liste complète : liste incomplète gardée 1 h seulement. Cette durée
+// s'applique aussi à la page, qui se complète donc peu après le retour de la source.
+const cachedPartialJobs = unstable_cache(async (keyword: string, location: string) =>
+  (await loadJobs(keyword, location)).jobs, ['offres-metier-ville-incomplet-v1'], { revalidate: 3600 })
+
+async function cachedJobs(keyword: string, location: string): Promise<PageJob[]> {
+  try {
+    return await cachedCompleteJobs(keyword, location)
+  } catch (err) {
+    if (!(err instanceof PartialResultError)) throw err
+    return cachedPartialJobs(keyword, location)
+  }
+}
 
 // cache() : generateMetadata et la page partagent le même résultat pendant un rendu
 export const getJobsForPage = cache(async (keyword: string, location: string): Promise<{ jobs: PageJob[]; failed: boolean }> => {
