@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { NIVEAUX } from '@/lib/niveaux'
 import { DEPARTEMENTS } from '@/lib/departements'
 import { fetchLbaJobs, isLbaConfigured, romesForKeyword, romesFromFtResults, LbaUnavailableError, type LbaJob } from '@/lib/la-bonne-alternance'
+import { parseAdzunaSalary } from '@/lib/adzuna-salary'
 import { dedupeAcrossSources, allocateBySource } from '@/lib/job-dedup'
 
 export const dynamic = 'force-dynamic'
@@ -295,7 +296,7 @@ function sameName(a: string, b: string): boolean {
 }
 
 function mapAdzunaJob(j: any) {
-  const salary = formatSalaryRange(j.salary_min || null, j.salary_max || null)
+  const salary = parseAdzunaSalary(j.salary_min, j.salary_max)
   return {
     id:          `adzuna-${j.id}`,
     title:       toTitleCase(j.title || ''),
@@ -304,9 +305,10 @@ function mapAdzunaJob(j: any) {
     departementName: j.location?.area?.[2] ?? null,
     // Contrat inconnu : rien n'est affiché (et surtout pas « CDI » par défaut)
     contract:    ADZUNA_CONTRACT[j.contract_type?.toLowerCase()] || (j.contract_time === 'part_time' ? 'Temps partiel' : ''),
-    salary,
-    salaryMin:   j.salary_min || null,
-    salaryMax:   j.salary_max || null,
+    salary:      salary.text,
+    salaryMin:   salary.min,
+    salaryMax:   salary.max,
+    salaryConverted: salary.converted,
     // Adzuna ne fournit ni le diplôme ni l'expérience demandés
     diploma:     null,
     diplomaRank: null,

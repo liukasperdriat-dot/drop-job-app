@@ -37,8 +37,9 @@ function toPageJob(j: RawJob): PageJob {
     location: str(j.location),
     contract: str(j.contract),
     salary: str(j.salary),
-    salaryMin: num(j.salaryMin),
-    salaryMax: num(j.salaryMax),
+    // Montant horaire ou mensuel converti : affiché, mais hors du salaire médian « brut/an »
+    salaryMin: j.salaryConverted ? null : num(j.salaryMin),
+    salaryMax: j.salaryConverted ? null : num(j.salaryMax),
     source: str(j.source),
     // Description raccourcie : suffisante pour l'aperçu et la génération du CV
     description: str(j.description).slice(0, 4000),
@@ -68,12 +69,12 @@ const cachedCompleteJobs = unstable_cache(async (keyword: string, location: stri
   const { jobs, partial } = await loadJobs(keyword, location)
   if (partial) throw new PartialResultError('une source ne répond pas')
   return jobs
-}, ['offres-metier-ville-v4'], { revalidate: 86400 })
+}, ['offres-metier-ville-v5'], { revalidate: 86400 })
 
 // Pas encore de liste complète : liste incomplète gardée 1 h seulement. Cette durée
 // s'applique aussi à la page, qui se complète donc peu après le retour de la source.
 const cachedPartialJobs = unstable_cache(async (keyword: string, location: string) =>
-  (await loadJobs(keyword, location)).jobs, ['offres-metier-ville-incomplet-v1'], { revalidate: 3600 })
+  (await loadJobs(keyword, location)).jobs, ['offres-metier-ville-incomplet-v2'], { revalidate: 3600 })
 
 async function cachedJobs(keyword: string, location: string): Promise<PageJob[]> {
   try {
