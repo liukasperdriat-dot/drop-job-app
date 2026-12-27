@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { NextResponse } from 'next/server'
 import OpenAI from 'openai'
+import { AI_MODEL } from '@/lib/ai-model'
 import { consumeAiUsage } from '@/lib/ai-usage'
 import { readPdfText } from '@/lib/cv-pdf'
 
@@ -126,9 +127,9 @@ export async function POST(request: Request) {
 
     const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
     const completion = await openai.chat.completions.create({
-      model: 'gpt-4o-mini',
+      ...AI_MODEL,
       temperature: 0.1,
-      max_tokens: 3000,
+      max_completion_tokens: 3000,
       response_format: { type: 'json_object' },
       messages: [
         { role: 'system', content: SYSTEM_PROMPT },

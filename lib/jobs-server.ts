@@ -59,7 +59,7 @@ async function loadJobs(keyword: string, location: string): Promise<PageJob[]> {
   return jobs
 }
 
-const cachedJobs = unstable_cache(loadJobs, ['offres-metier-ville-v3'], { revalidate: 3600 })
+const cachedJobs = unstable_cache(loadJobs, ['offres-metier-ville-v3'], { revalidate: 86400 })
 
 // cache() : generateMetadata et la page partagent le même résultat pendant un rendu
 export const getJobsForPage = cache(async (keyword: string, location: string): Promise<{ jobs: PageJob[]; failed: boolean }> => {

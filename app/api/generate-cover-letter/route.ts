@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { NextResponse } from 'next/server'
 import OpenAI from 'openai'
+import { AI_MODEL } from '@/lib/ai-model'
 import { consumeAiUsage } from '@/lib/ai-usage'
 import { letterToText, type LetterParts } from '@/lib/letter'
 import { parseOfferBody, companyForPrompt } from '@/lib/job-offer'
@@ -12,11 +13,14 @@ import { parseOfferBody, companyForPrompt } from '@/lib/job-offer'
 
 const FREE_PREVIEWS_PER_DAY = 3
 
+// Longueur : gpt-6-luna écrit plus court que demandé (250-350 donne environ 180-240 mots).
 const SYSTEM_PROMPT = `Tu es un expert RH français qui rédige des lettres de motivation professionnelles, personnalisées et convaincantes, en français impeccable.
 
 RÈGLES ABSOLUES :
 - Tu n'inventes JAMAIS de faits : expériences, diplômes, compétences, chiffres ou résultats doivent figurer dans le profil fourni.
 - Tu ne prêtes à l'entreprise que ce que dit la description de l'offre (pas de chiffres ni de faits inventés sur elle).
+- Tu ne mentionnes JAMAIS ce que le candidat n'a pas (diplôme, outil, années d'expérience, compétence manquante) : tu n'en parles pas, tout simplement, et tu ne prétends pas non plus qu'il l'a.
+- Une expérience qui a une date de fin est terminée : ne la présente jamais comme actuelle.
 - Ton professionnel mais humain, phrases claires, sans formules creuses ni superlatifs excessifs.
 - Le corps fait entre 250 et 350 mots au total.
 - Tu n'écris NI l'en-tête, NI la date, NI l'objet, NI « Madame, Monsieur », NI la signature : ils sont ajoutés automatiquement.
@@ -113,9 +117,9 @@ ${education}`
     let completion: OpenAI.Chat.Completions.ChatCompletion
     try {
       completion = await openai.chat.completions.create({
-      model: 'gpt-4o-mini',
+      ...AI_MODEL,
       temperature: 0.5,
-      max_tokens: 1500,
+      max_completion_tokens: 1500,
       response_format: { type: 'json_object' },
       messages: [
         { role: 'system', content: SYSTEM_PROMPT },

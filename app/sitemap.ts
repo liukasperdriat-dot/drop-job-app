@@ -32,7 +32,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   }))
 
   // Toutes les combinaisons métier × ville (les grandes villes, en tête du catalogue, en priorité).
-  // Pas de lastModified : leurs offres changent toutes les heures, aucune date ne serait fiable.
+  // Pas de lastModified : leurs offres changent chaque jour, aucune date ne serait fiable.
   const offres: MetadataRoute.Sitemap = METIERS.flatMap(m =>
     VILLES.map((v, i) => ({
       url: `${BASE}${offresPath(m.slug, v.slug)}`,

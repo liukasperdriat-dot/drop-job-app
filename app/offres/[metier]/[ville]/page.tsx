@@ -10,8 +10,10 @@ import { METIERS, VILLES, findMetier, findVille, offresPath, modelePath } from '
 import { findModele } from '@/lib/cv-modeles'
 import { getJobsForPage, type PageJob } from '@/lib/jobs-server'
 
-// Pages générées à la première visite puis régénérées toutes les heures
-export const revalidate = 3600
+// Pages générées à la première visite puis régénérées au plus une fois par jour
+// (330 pages : chaque heure, elles épuisaient le quota d'écritures de Vercel).
+// La recherche /jobs, elle, reste à jour en continu.
+export const revalidate = 86400
 export const dynamicParams = true
 export function generateStaticParams() {
   return []
@@ -240,7 +242,7 @@ function MarcheSection({ metierLabel, villeLabel, stats, modele }: {
 
       {hasFigures && (
         <>
-          <p className="mt-1 text-xs text-[#aeaeb2]">D&apos;après les {stats.total} offres affichées ci-dessus, mises à jour toutes les heures.</p>
+          <p className="mt-1 text-xs text-[#aeaeb2]">D&apos;après les {stats.total} offres affichées ci-dessus, mises à jour chaque jour.</p>
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
             <div className="rounded-2xl border border-black/[0.08] bg-white p-5">
               <h3 className="text-xs font-semibold uppercase tracking-wide text-[#aeaeb2]">Salaire annoncé</h3>

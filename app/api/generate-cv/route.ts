@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { NextResponse } from 'next/server'
 import OpenAI from 'openai'
+import { AI_MODEL } from '@/lib/ai-model'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { currentCvCount } from '@/lib/quota'
 import { trackConversion } from '@/lib/analytics/server'
@@ -17,6 +18,9 @@ RÈGLES ABSOLUES — à respecter impérativement :
 - Tu reformules et réordonnes uniquement ce qui existe dans le profil pour maximiser la pertinence avec l'offre.
 - Tu écris en français impeccable, professionnel, sans faute d'orthographe ni de grammaire.
 - Le résumé fait 3 à 4 phrases, personnalisé pour cette offre spécifique, en valorisant les atouts du candidat.
+- Le résumé est écrit à la première personne ou sans sujet (« Vendeuse avec une expérience en… »), JAMAIS à la troisième personne (« il », « elle », « ses compétences », le prénom).
+- Le résumé et les descriptions ne signalent JAMAIS ce qui manque au candidat : les manques vont uniquement dans matchGaps.
+- Une expérience dont current n'est pas true et qui a une date de fin est terminée : ne la présente jamais comme actuelle.
 - Les descriptions d'expérience sont réécrites pour intégrer les mots-clés de l'offre, sans déformer les faits.
 - Les compétences sont triées par pertinence décroissante pour cette offre.
 - Le matchScore reflète objectivement la correspondance réelle profil/offre (0–100).
@@ -162,7 +166,7 @@ Le profil contient les champs : full_name, title, summary, experiences (tableau 
 5. Dans "skills" : sélectionne parmi les compétences existantes du profil et trie-les par pertinence décroissante pour cette offre. N'ajoute aucune compétence absente du profil. Cette règle s'applique aussi au résumé et aux descriptions d'expérience — aucun outil, langage ou framework ne peut apparaître s'il n'est pas explicitement listé dans skills[].
 6. Dans "education" (sortie) : reprends toutes les entrées de "education" (profil). Pour "period" : formate start_date/end_date en "YYYY – YYYY".
 7. Inclus toutes les langues (languages) du profil, sans modification.
-8. Calcule "matchScore" (0–100) basé sur la correspondance objective compétences/expérience requises vs profil réel.
+8. Calcule "matchScore" (0–100) en additionnant trois notes, toujours selon ce barème : missions de l'offre déjà exercées, y compris dans un autre secteur (0–40) ; compétences et outils demandés présents dans le profil (0–40) ; niveau d'expérience, diplôme et langues demandés (0–20). Un critère que l'offre ne précise pas reçoit tous ses points. Ne donne que le total.
 9. Liste 2–3 "matchStrengths" : points forts du profil pour cette offre (max 10 mots chacun, uniquement des faits du profil).
 10. Liste 1–3 "matchGaps" : exigences de l'offre absentes ou faibles dans le profil (max 10 mots chacun). Tableau vide si le profil couvre tout.
 
@@ -198,7 +202,7 @@ Réponds avec cette structure JSON exacte :
     let completion: OpenAI.Chat.Completions.ChatCompletion
     try {
       completion = await openai.chat.completions.create({
-      model: 'gpt-4o-mini',
+      ...AI_MODEL,
       temperature: 0.3,
       response_format: { type: 'json_object' },
       messages: [

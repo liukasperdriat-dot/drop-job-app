@@ -1097,6 +1097,9 @@ function MatchCard({ cv }: { cv: any }) {
       <div style={{ height: 6, background: 'rgba(0,0,0,.06)', borderRadius: 100, overflow: 'hidden', marginBottom: strengths.length || gaps.length || reasons.length ? 12 : 0 }}>
         <div style={{ width: `${score}%`, height: '100%', background: color, borderRadius: 100 }} />
       </div>
+      <div style={{ fontSize: 12, color: '#6e6e73', lineHeight: 1.5, marginBottom: strengths.length || gaps.length || reasons.length ? 12 : 0 }}>
+        Ce score compare votre profil aux exigences écrites dans l&apos;annonce. Il ne prédit pas la réponse du recruteur.
+      </div>
       {strengths.length > 0 && (
         <div style={{ marginBottom: gaps.length ? 8 : 0 }}>
           <div style={{ fontSize: 11, fontWeight: 600, color: '#1d8348', marginBottom: 4 }}>Points forts</div>
