@@ -149,7 +149,7 @@ export default function ConfidentialitePage() {
                     ['Fourniture du Service (recherche d\'offres, génération de CV et de lettres, suivi des candidatures)', 'Exécution du contrat (art. 6.1.b RGPD)'],
                     ['Gestion des abonnements et paiements', 'Exécution du contrat (art. 6.1.b RGPD)'],
                     ['E-mails liés au compte (confirmation d\'inscription, bienvenue)', 'Exécution du contrat (art. 6.1.b RGPD)'],
-                    ['E-mails de relance sur le Service (profil à compléter, offre Premium), au plus 3 par compte, avec un lien de désinscription dans chaque e-mail', 'Intérêt légitime (art. 6.1.f RGPD) et art. L34-5 du CPCE (clients pour des services analogues)'],
+                    ['E-mails de relance sur le Service (profil à compléter, abonnement non finalisé, offre Premium), au plus 3 par compte, avec un lien de désinscription dans chaque e-mail', 'Intérêt légitime (art. 6.1.f RGPD) et art. L34-5 du CPCE (clients pour des services analogues)'],
                     ['Respect des obligations légales (comptabilité, fiscalité)', 'Obligation légale (art. 6.1.c RGPD)'],
                     ['Sécurité du Service et prévention des fraudes', 'Intérêt légitime (art. 6.1.f RGPD)'],
                   ].map(([fin, base], i) => (

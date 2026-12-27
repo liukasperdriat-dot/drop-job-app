@@ -176,24 +176,25 @@ function ResultView({ result, offer, cvText, lockedMissing, premium }: { result:
 }
 
 // Aperçu flouté des autres mots-clés manquants (réservés au Premium).
+// Le bouton mène au CV gratuit, pas aux tarifs : il fixe la hauteur du bloc, les étiquettes passent derrière.
 // Les étiquettes affichées sont factices : les vrais mots-clés ne sont pas envoyés au navigateur.
 const FILLER = ['Gestion des priorités', 'Outils bureautiques', 'Suivi qualité', 'Planification', 'Relation fournisseurs', 'Reporting hebdo', 'Esprit d’équipe', 'Normes sécurité']
 
 function LockedKeywords({ count, onOpen }: { count: number; onOpen: () => void }) {
   return (
     <div className="relative mt-3 overflow-hidden rounded-lg">
-      <ul aria-hidden="true" className="pointer-events-none flex select-none flex-wrap gap-2 blur-[5px]">
+      <ul aria-hidden="true" className="pointer-events-none absolute inset-0 flex select-none flex-wrap content-center gap-2 blur-[5px]">
         {FILLER.slice(0, Math.min(count, FILLER.length)).map(k => (
           <li key={k} className="rounded-full border border-amber-300 bg-white px-3 py-1 text-sm font-medium text-amber-900">{k}</li>
         ))}
       </ul>
-      <div className="absolute inset-0 flex items-center justify-center bg-amber-50/40 p-2">
+      <div className="relative flex min-h-[72px] items-center justify-center bg-amber-50/40 p-2">
         <Link
-          href="/pricing?next=%2Fcv"
+          href="/auth/register?next=/cv"
           onClick={onOpen}
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#1d1d1f] px-4 text-center text-[13px] font-semibold text-white no-underline shadow-md hover:bg-black"
+          className="inline-flex min-h-[44px] items-center justify-center rounded-2xl bg-[#1d1d1f] px-4 py-2.5 text-center text-[13px] leading-snug font-semibold text-white no-underline shadow-md hover:bg-black"
         >
-          🔒 Voir {count === 1 ? 'l’autre mot-clé manquant' : `les ${count} autres mots-clés manquants`}
+          {count === 1 ? '+ 1 autre mot-clé manquant' : `+ ${count} autres mots-clés manquants`} : créer mon CV gratuit
         </Link>
       </div>
     </div>

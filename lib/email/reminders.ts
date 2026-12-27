@@ -1,11 +1,12 @@
 import { Resend } from 'resend'
+import { CONTACT_EMAIL } from './contact'
 import { siteUrl, unsubscribeOneClickUrl, unsubscribePageUrl } from './unsubscribe'
 
-// E-mails de relance (profil incomplet, passage Premium).
+// E-mails de relance (profil incomplet, paiement abandonné, passage Premium).
 // Chacun contient un lien de désinscription et l'en-tête List-Unsubscribe
 // (désinscription en un clic depuis Gmail, Outlook, Apple Mail…).
 
-export type ReminderKind = 'profile_incomplete_d1' | 'premium_d1' | 'premium_d3'
+export type ReminderKind = 'profile_incomplete_d1' | 'checkout_abandoned_d1' | 'premium_d1' | 'premium_d3'
 
 let resend: Resend | null = null
 function getResend(): Resend | null {
@@ -37,8 +38,23 @@ function content(kind: ReminderKind, firstName: string): Content {
           'Votre compte Drop-Job est prêt, mais votre profil est encore vide : c’est lui qui permet à l’IA d’écrire un CV adapté à chaque offre.',
           'Le plus rapide : ouvrez votre profil, collez le texte de votre CV actuel ou de votre profil LinkedIn dans « Remplissage express par IA », et le formulaire se remplit tout seul en 10 secondes. Vous n’avez plus qu’à vérifier et enregistrer.',
           'Votre premier CV sur-mesure est ensuite gratuit.',
+          'Une question ou un blocage ? Répondez simplement à cet e-mail.',
         ],
         cta: { label: 'Remplir mon profil en 10 secondes', path: '/profile' },
+      }
+    case 'checkout_abandoned_d1':
+      return {
+        subject: 'Votre abonnement Drop-Job n’a pas été finalisé',
+        preheader: 'Aucun montant n’a été débité. Vous pouvez aussi commencer gratuitement.',
+        title: 'Votre abonnement n’est pas finalisé',
+        paragraphs: [
+          hello,
+          'Vous avez ouvert la page de paiement de Drop-Job Premium sans aller au bout. Aucun montant n’a été débité.',
+          'Si vous hésitez, commencez gratuitement : vous avez droit à un CV sur-mesure par mois, sans carte bancaire, depuis la page « Créer mon CV ».',
+          'Si vous voulez reprendre, deux formules donnent le même accès : 9,90 € par mois, ou 3,49 € par semaine. Les deux se renouvellent automatiquement et se résilient à tout moment depuis votre tableau de bord.',
+          'Une question ou un blocage ? Répondez simplement à cet e-mail.',
+        ],
+        cta: { label: 'Revoir les formules', path: '/pricing' },
       }
     case 'premium_d1':
       return {
@@ -135,6 +151,7 @@ export async function sendReminder(kind: ReminderKind, to: string, userId: strin
   const pageUrl = unsubscribePageUrl(userId)
   const { data, error } = await client.emails.send({
     from: 'Drop-Job <noreply@drop-job.fr>',
+    replyTo: CONTACT_EMAIL,
     to,
     subject: c.subject,
     html: buildHtml(c, ctaUrl, pageUrl),

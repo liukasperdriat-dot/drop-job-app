@@ -1,5 +1,6 @@
 import { Resend } from 'resend'
 import type { SupabaseClient, User } from '@supabase/supabase-js'
+import { CONTACT_EMAIL } from './contact'
 
 // Client créé au moment de l'envoi (et non au chargement du fichier) :
 // une clé manquante n'empêche plus la connexion, seul l'e-mail n'est pas envoyé.
@@ -26,6 +27,7 @@ export async function sendWelcomeEmail(email: string, firstName?: string): Promi
 
   const { error } = await client.emails.send({
     from: 'Drop-Job <noreply@drop-job.fr>',
+    replyTo: CONTACT_EMAIL,
     to: email,
     subject: 'Bienvenue sur Drop-Job 👋',
     html: buildHtml(name),

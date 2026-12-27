@@ -2,6 +2,7 @@
 --
 -- Relances automatiques par e-mail (route /api/cron/email-reminders) :
 --   profile_incomplete_d1  J+1 après l'inscription, profil incomplet et aucun CV
+--   checkout_abandoned_d1  J+1 après l'ouverture du paiement, sans abonnement
 --   premium_d1             J+1 après le CV gratuit, sans abonnement
 --   premium_d3             J+3 après le CV gratuit, sans abonnement
 --
@@ -13,7 +14,7 @@
 create table if not exists public.email_reminders (
   id          bigint generated always as identity primary key,
   user_id     uuid not null references auth.users (id) on delete cascade,
-  kind        text not null check (kind in ('profile_incomplete_d1', 'premium_d1', 'premium_d3')),
+  kind        text not null check (kind in ('profile_incomplete_d1', 'checkout_abandoned_d1', 'premium_d1', 'premium_d3')),
   status      text not null default 'sending' check (status in ('sending', 'sent', 'failed')),
   provider_id text,
   error       text,

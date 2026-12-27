@@ -109,13 +109,13 @@ export default function PricingPage() {
             </PriceCard>
           </div>
           <div className="order-1 md:order-2">
-            <PriceCard name="Mensuel" tagline="Accès illimité, le plus avantageux pour une recherche suivie." amount="9,90 €" unit="mois" perks={PREMIUM_PERKS} highlight badge="Le plus choisi · −34 %">
+            <PriceCard name="Mensuel" tagline="Accès illimité, le plus avantageux pour une recherche suivie." amount="9,90 €" unit="mois" perks={PREMIUM_PERKS} highlight badge="−34 % par rapport à la semaine">
               <PlanButton period="monthly" label="Passer à Premium — 9,90 € / mois" primary />
             </PriceCard>
           </div>
           <div className="order-2 md:order-3">
-            <PriceCard name="Pass semaine" tagline="Idéal pour un sprint de candidatures de quelques jours." amount="3,49 €" unit="semaine" perks={PREMIUM_PERKS}>
-              <PlanButton period="weekly" label="Prendre le pass semaine — 3,49 €" />
+            <PriceCard name="Pass semaine" tagline="Pour une recherche intensive. Renouvelé chaque semaine jusqu'à résiliation." amount="3,49 €" unit="semaine" perks={PREMIUM_PERKS}>
+              <PlanButton period="weekly" label="Pass semaine — 3,49 € / semaine, sans engagement" />
             </PriceCard>
           </div>
         </div>

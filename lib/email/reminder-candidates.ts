@@ -6,7 +6,8 @@ import type { ReminderKind } from './reminders'
 // profiles, user_profiles et email_reminders.
 //
 // Règles communes : jamais un compte Premium ou ayant payé, jamais un compte
-// désinscrit, jamais deux fois la même étape (email_reminders).
+// désinscrit, jamais deux fois la même étape (email_reminders), au plus
+// MAX_PER_ACCOUNT relances par compte (engagement de la politique de confidentialité).
 //
 // Fenêtres : la relance J+N part entre N et N+2 jours après l'événement. Une
 // exécution du cron manquée est rattrapée le lendemain ; au-delà, on n'écrit
@@ -18,6 +19,7 @@ export type Candidate = { userId: string; kind: ReminderKind }
 
 const HOUR = 60 * 60 * 1000
 const DAY = 24 * HOUR
+const MAX_PER_ACCOUNT = 3
 
 type EventRow = { user_id: string | null; event: string; created_at: string; metadata: Record<string, unknown> | null }
 
@@ -53,10 +55,17 @@ async function usersWithEvents(admin: Admin, userIds: string[], names: string[])
 export async function findCandidates(admin: Admin, now = Date.now()): Promise<Candidate[]> {
   const candidates: Candidate[] = []
 
-  // ── Profil incomplet : inscrit il y a 1 à 3 jours, ni profil complété ni CV ──
+  // ── Paiement abandonné : page de paiement ouverte il y a 1 à 3 jours, sans abonnement ──
+  const checkouts = await events(admin, 'checkout_opened', now - 3 * DAY, now - DAY)
+  const checkoutIds = [...new Set(checkouts.map(e => e.user_id as string))]
+  const subscribed = await usersWithEvents(admin, checkoutIds, ['subscription_paid'])
+  const abandoned = new Set(checkoutIds.filter(id => !subscribed.has(id)))
+  for (const userId of abandoned) candidates.push({ userId, kind: 'checkout_abandoned_d1' })
+
+  // ── Profil incomplet : inscrit il y a 1 à 3 jours, ni profil complété, ni CV, ni paiement ouvert ──
   const signups = await events(admin, 'signup', now - 3 * DAY, now - DAY)
   const signupIds = [...new Set(signups.map(e => e.user_id as string))]
-  const progressed = await usersWithEvents(admin, signupIds, ['profile_completed', 'cv_generated', 'subscription_paid'])
+  const progressed = await usersWithEvents(admin, signupIds, ['profile_completed', 'cv_generated', 'checkout_opened', 'subscription_paid'])
   let incomplete = signupIds.filter(id => !progressed.has(id))
   if (incomplete.length) {
     // Double vérification sur le profil enregistré
@@ -80,7 +89,8 @@ export async function findCandidates(admin: Admin, now = Date.now()): Promise<Ca
   }
   const paid = await usersWithEvents(admin, [...firstCv.keys()], ['subscription_paid'])
   for (const [userId, at] of firstCv) {
-    if (paid.has(userId)) continue
+    // Une seule relance à la fois : le paiement abandonné passe avant
+    if (paid.has(userId) || abandoned.has(userId)) continue
     const age = now - at
     if (age >= DAY && age < 3 * DAY) candidates.push({ userId, kind: 'premium_d1' })
     else if (age >= 3 * DAY && age < 5 * DAY) candidates.push({ userId, kind: 'premium_d3' })
@@ -106,5 +116,8 @@ export async function findCandidates(admin: Admin, now = Date.now()): Promise<Ca
   if (sentError) throw new Error(`email_reminders : ${sentError.message}`)
   const already = new Set((sent ?? []).map(r => `${r.user_id}:${r.kind}`))
 
-  return candidates.filter(c => !excluded.has(c.userId) && !already.has(`${c.userId}:${c.kind}`))
+  const sentCount = new Map<string, number>()
+  for (const r of sent ?? []) sentCount.set(r.user_id as string, (sentCount.get(r.user_id as string) ?? 0) + 1)
+
+  return candidates.filter(c => !excluded.has(c.userId) && (sentCount.get(c.userId) ?? 0) < MAX_PER_ACCOUNT && !already.has(`${c.userId}:${c.kind}`))
 }
