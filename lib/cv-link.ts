@@ -39,6 +39,29 @@ export function saveOfferDraft(description: string) {
   }
 }
 
+// Offre ouverte dans l'outil « Score ATS » depuis la recherche : le champ est prérempli
+// (gardée dans l'onglet seulement, effacée une fois lue)
+const ATS_OFFER_KEY = 'dropjob:ats-offer'
+
+export function openAtsForJob(job: { title?: string; description?: string }, navigate: (url: string) => void) {
+  try {
+    sessionStorage.setItem(ATS_OFFER_KEY, [job.title, job.description].filter(Boolean).join('\n\n').slice(0, 15000))
+  } catch {
+    // stockage indisponible : l'offre sera à coller dans l'outil
+  }
+  navigate('/score-ats')
+}
+
+export function takeAtsOffer(): string {
+  try {
+    const offer = sessionStorage.getItem(ATS_OFFER_KEY) || ''
+    sessionStorage.removeItem(ATS_OFFER_KEY)
+    return offer
+  } catch {
+    return ''
+  }
+}
+
 // CV collé dans l'outil « Score ATS » : proposé pour le remplissage express du profil
 // après l'inscription (gardé 24 h sur l'appareil, effacé une fois utilisé)
 const CV_DRAFT_KEY = 'dropjob:cv-draft'

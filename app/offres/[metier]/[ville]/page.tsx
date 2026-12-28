@@ -58,7 +58,7 @@ export default async function OffresMetierVillePage({ params }: { params: Promis
   if (!found) notFound()
   const { metier, ville } = found
   const modele = metier.hasCvModel ? findModele(metier.slug) : undefined
-  const { jobs, failed } = await getJobsForPage(metier.keyword, ville.label)
+  const { jobs, failed, partial } = await getJobsForPage(metier.keyword, ville.label)
   // Sources d'offres en panne : on lève une erreur plutôt que d'enregistrer une
   // page vide. Next.js garde alors la dernière version valide en cache (ou affiche
   // error.tsx à la toute première visite), et retente à la visite suivante.
@@ -119,6 +119,11 @@ export default async function OffresMetierVillePage({ params }: { params: Promis
 
         <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_300px] lg:items-start">
           <section aria-label="Offres d'emploi">
+            {partial && (
+              <p className="mb-3 rounded-xl border border-[#b45309]/20 bg-[#b45309]/[0.06] px-3.5 py-2.5 text-[13px] text-[#b45309]">
+                Une de nos sources d&apos;offres ne répond pas en ce moment : cette liste est incomplète.
+              </p>
+            )}
             {jobs.length > 0 ? (
               <ul className="space-y-3">
                 {jobs.map((job, i) => <JobCard key={job.id || i} job={job} />)}

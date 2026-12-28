@@ -4,7 +4,8 @@ import { Suspense } from 'react'
 import { useState, useEffect, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import CompanyLogo from '@/components/CompanyLogo'
-import { openCvForJob } from '@/lib/cv-link'
+import { openCvForJob, openAtsForJob, getApplyUrl } from '@/lib/cv-link'
+import { findMetier } from '@/lib/seo-catalog'
 import { NIVEAUX } from '@/lib/niveaux'
 import { DEPARTEMENTS } from '@/lib/departements'
 
@@ -29,14 +30,15 @@ const v = {
   shadow2: '0 2px 6px rgba(0,0,0,.07), 0 8px 28px rgba(0,0,0,.07)',
 }
 
+// Raccourcis : métiers les plus courants du catalogue (mêmes mots-clés que les pages /offres)
 const FILTERS = [
   { val: '', label: 'Tout' },
-  { val: 'developpeur', label: 'Informatique & Dev' },
-  { val: 'designer', label: 'Design & Créatif' },
-  { val: 'data', label: 'Data & IA' },
-  { val: 'product manager', label: 'Product & Business' },
-  { val: 'devops', label: 'DevOps & Cloud' },
+  ...['vendeur', 'preparateur-de-commandes', 'serveur', 'aide-soignant', 'chauffeur-livreur', 'agent-d-entretien', 'commercial', 'developpeur-web']
+    .flatMap(slug => findMetier(slug) ?? [])
+    .map(m => ({ val: m.keyword, label: m.label })),
 ]
+
+type Source = 'tout' | 'francetravail' | 'lba' | 'adzuna'
 
 const SOURCE_LABELS = { tout: 'Tout', francetravail: 'France Travail', lba: 'La Bonne Alternance', adzuna: 'Adzuna' } as const
 
@@ -51,6 +53,18 @@ const CONTRACT_TYPES = [
 ]
 
 
+// Adresse de la recherche : elle garde les filtres pour revenir en arrière ou partager le lien.
+// Seules les valeurs différentes des valeurs de départ y figurent.
+const DEFAULT_DISTANCE = 50
+
+function readDistance(raw: string | null): number {
+  const n = Number(raw)
+  return raw && Number.isInteger(n) && n >= 5 && n <= 100 ? n : DEFAULT_DISTANCE
+}
+
+// Salaire annuel en euros ; une valeur illisible est ignorée
+const readSalary = (raw: string | null) => (raw && /^\d{1,6}$/.test(raw) ? raw : '')
+
 function JobsPageContent() {
   const searchParams = useSearchParams()
   const [jobs, setJobs]         = useState<any[]>([])
@@ -58,20 +72,29 @@ function JobsPageContent() {
   // Valeurs de départ venues de l'accueil (?q=…&location=…&salaireMin=…)
   const [keyword, setKeyword]   = useState(() => searchParams.get('q') || '')
   const [location, setLocation] = useState(() => searchParams.get('location') || '')
-  const [activeFilter, setActiveFilter] = useState('')
+  const [activeFilter, setActiveFilter] = useState(() => searchParams.get('q') || '')
   const [selectedJob, setSelectedJob]   = useState<any>(null)
-  const [departement, setDepartement]   = useState('')
-  const [distance, setDistance]         = useState(50)
-  const [source, setSource]             = useState<'tout' | 'francetravail' | 'lba' | 'adzuna'>('tout')
-  const [typeContrat, setTypeContrat]   = useState('')
+  const [departement, setDepartement]   = useState(() => {
+    const code = searchParams.get('dept') || ''
+    return DEPARTEMENTS.some(d => d.code === code) ? code : ''
+  })
+  const [distance, setDistance]         = useState(() => readDistance(searchParams.get('rayon')))
+  const [source, setSource]             = useState<Source>(() => {
+    const src = searchParams.get('source') || ''
+    return Object.keys(SOURCE_LABELS).includes(src) ? src as Source : 'tout'
+  })
+  const [typeContrat, setTypeContrat]   = useState(() => {
+    const code = searchParams.get('contrat') || ''
+    return CONTRACT_TYPES.some(c => c.code === code) ? code : ''
+  })
   const [error, setError]               = useState('')
   const [warning, setWarning]           = useState('')
   const [note, setNote]                 = useState('')
   const [niveau, setNiveau]             = useState(readSavedNiveau)
-  const [debutant, setDebutant]         = useState(false)
+  const [debutant, setDebutant]         = useState(() => searchParams.get('debutant') === '1')
   const [salaryFilter, setSalaryFilter] = useState<{ min: string; max: string } | null>(() => {
-    const min = searchParams.get('salaireMin') || ''
-    const max = searchParams.get('salaireMax') || ''
+    const min = readSalary(searchParams.get('salaireMin'))
+    const max = readSalary(searchParams.get('salaireMax'))
     return min || max ? { min, max } : null
   })
   const requestId = useRef(0)
@@ -87,7 +110,7 @@ function JobsPageContent() {
 
   type Filters = {
     kw: string; loc: string; dept: string; dist: number
-    src: 'tout' | 'francetravail' | 'lba' | 'adzuna'; contrat: string
+    src: Source; contrat: string
     salary: { min: string; max: string } | null
     niveau: string; debutant: boolean
   }
@@ -108,6 +131,23 @@ function JobsPageContent() {
     if (f.niveau !== '') params.append('niveau', f.niveau)
     if (f.debutant) params.append('debutant', '1')
     return params
+  }
+
+  // Remplace l'adresse sans recharger la page. Le niveau d'études n'y figure pas :
+  // il est déjà mémorisé sur l'appareil et ne regarde pas la personne à qui on envoie le lien.
+  function syncAddress(f: Filters) {
+    const params = new URLSearchParams()
+    if (f.kw.trim()) params.set('q', f.kw.trim())
+    if (f.loc.trim()) params.set('location', f.loc.trim())
+    if (f.src !== 'tout') params.set('source', f.src)
+    if (f.contrat) params.set('contrat', f.contrat)
+    if (f.dept) params.set('dept', f.dept)
+    if (f.dist !== DEFAULT_DISTANCE) params.set('rayon', String(f.dist))
+    if (f.debutant) params.set('debutant', '1')
+    if (f.salary?.min) params.set('salaireMin', f.salary.min)
+    if (f.salary?.max) params.set('salaireMax', f.salary.max)
+    const query = params.toString()
+    window.history.replaceState(null, '', query ? `/jobs?${query}` : '/jobs')
   }
 
   // Appel à l'API ; seule la dernière recherche lancée a le droit d'afficher ses résultats
@@ -134,7 +174,10 @@ function JobsPageContent() {
     setError('')
     setWarning('')
     setNote('')
-    fetchJobs(buildSearchParams({ ...currentFilters(), ...changes }), id)
+    const filters = { ...currentFilters(), ...changes }
+    setActiveFilter(filters.kw)   // raccourci allumé seulement s'il correspond à la recherche
+    syncAddress(filters)
+    fetchJobs(buildSearchParams(filters), id)
   }
 
   // Première recherche au chargement, avec les valeurs de départ
@@ -149,20 +192,17 @@ function JobsPageContent() {
     searchJobs({ salary: null })
   }
 
-  function handleSourceChange(src: 'tout' | 'francetravail' | 'lba' | 'adzuna') {
+  function handleSourceChange(src: Source) {
     setSource(src)
-    setActiveFilter('')
     searchJobs({ src })
   }
 
   function handleFilter(val: string) {
-    setActiveFilter(val)
     setKeyword(val)
     searchJobs({ kw: val })
   }
 
   function handleSearch() {
-    setActiveFilter('')
     searchJobs()
   }
 
@@ -281,16 +321,18 @@ function JobsPageContent() {
 
             {/* Catégorie */}
             <div style={{ marginBottom: 10 }}>
-              <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '.07em', textTransform: 'uppercase', color: v.text3, marginBottom: 6 }}>Catégorie</div>
+              <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '.07em', textTransform: 'uppercase', color: v.text3, marginBottom: 6 }}>Métiers</div>
               <div className="scroll-x" style={{ overflowX: 'auto', display: 'flex', gap: 5 }}>
                 {FILTERS.map(f => (
-                  <span
+                  <button
                     key={f.val}
+                    type="button"
+                    aria-pressed={activeFilter === f.val}
                     onClick={() => handleFilter(f.val)}
-                    style={{ padding: '6px 14px', borderRadius: 100, background: activeFilter === f.val ? 'rgba(0,113,227,.07)' : v.white, border: `1px solid ${activeFilter === f.val ? 'rgba(0,113,227,.18)' : v.line}`, fontSize: 13, fontWeight: 500, color: activeFilter === f.val ? v.blue : v.text2, cursor: 'pointer', userSelect: 'none', transition: 'all .12s', flexShrink: 0, whiteSpace: 'nowrap' }}
+                    style={{ fontFamily: 'inherit', padding: '6px 14px', borderRadius: 100, background: activeFilter === f.val ? 'rgba(0,113,227,.07)' : v.white, border: `1px solid ${activeFilter === f.val ? 'rgba(0,113,227,.18)' : v.line}`, fontSize: 13, fontWeight: 500, color: activeFilter === f.val ? v.blue : v.text2, cursor: 'pointer', userSelect: 'none', transition: 'all .12s', flexShrink: 0, whiteSpace: 'nowrap' }}
                   >
                     {f.label}
-                  </span>
+                  </button>
                 ))}
               </div>
             </div>
@@ -405,16 +447,18 @@ function JobsPageContent() {
 
               {/* Catégorie */}
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '.07em', textTransform: 'uppercase', color: v.text3, marginBottom: 6 }}>Catégorie</div>
+                <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '.07em', textTransform: 'uppercase', color: v.text3, marginBottom: 6 }}>Métiers</div>
                 <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', alignItems: 'center' }}>
                   {FILTERS.map(f => (
-                    <span
+                    <button
                       key={f.val}
+                      type="button"
+                      aria-pressed={activeFilter === f.val}
                       onClick={() => handleFilter(f.val)}
-                      style={{ padding: '5px 14px', borderRadius: 100, background: activeFilter === f.val ? 'rgba(0,113,227,.07)' : v.white, border: `1px solid ${activeFilter === f.val ? 'rgba(0,113,227,.18)' : v.line}`, fontSize: 12, fontWeight: 500, color: activeFilter === f.val ? v.blue : v.text2, cursor: 'pointer', userSelect: 'none', transition: 'all .12s' }}
+                      style={{ fontFamily: 'inherit', padding: '5px 14px', borderRadius: 100, background: activeFilter === f.val ? 'rgba(0,113,227,.07)' : v.white, border: `1px solid ${activeFilter === f.val ? 'rgba(0,113,227,.18)' : v.line}`, fontSize: 12, fontWeight: 500, color: activeFilter === f.val ? v.blue : v.text2, cursor: 'pointer', userSelect: 'none', transition: 'all .12s' }}
                     >
                       {f.label}
-                    </span>
+                    </button>
                   ))}
                   {jobs.length > 0 && (
                     <span style={{ marginLeft: 'auto', fontSize: 13, color: v.text3 }}>{jobs.length} offre{jobs.length > 1 ? 's' : ''}</span>
@@ -555,7 +599,7 @@ function JobsPageContent() {
 
         {/* Grid */}
         {!loading && jobs.length > 0 && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(300px, 100%), 1fr))', gap: 10 }}>
             {jobs.map(job => (
               <JobCard key={job.id} job={job} opening={openingJobId === String(job.id ?? job.title)} onOpen={() => setSelectedJob(job)} onCV={() => handleCVWithSave(job)} />
             ))}
@@ -603,6 +647,24 @@ function JobsPageContent() {
           >
             Générer mon CV pour cette offre
           </button>
+
+          {/* Adzuna ne donne qu'un extrait de l'annonce : le score n'y serait pas fiable */}
+          {selectedJob.source !== 'Adzuna' && (selectedJob.description || '').length >= 300 && (
+            <button
+              onClick={() => openAtsForJob(selectedJob, url => router.push(url))}
+              style={{ width: '100%', padding: 12, marginTop: 8, borderRadius: 10, background: '#fff', color: v.blue, border: '1px solid rgba(0,113,227,.28)', fontFamily: 'inherit', fontSize: 14, fontWeight: 500, cursor: 'pointer' }}
+            >
+              Tester mon CV sur cette offre, sans inscription
+            </button>
+          )}
+
+          {getApplyUrl(selectedJob) && (
+            <p style={{ marginTop: 14, textAlign: 'center', fontSize: 12 }}>
+              <a href={getApplyUrl(selectedJob)} target="_blank" rel="noopener noreferrer nofollow" style={{ color: v.text2, textDecoration: 'underline' }}>
+                Voir l&apos;annonce officielle
+              </a>
+            </p>
+          )}
         </div>
       </div>
     )}

@@ -20,11 +20,11 @@ const v = {
 
 export default function HomeClient() {
   const [search, setSearch]   = useState('');
-  const [city, setCity]       = useState('Lyon');
+  const [city, setCity]       = useState('');
   const [billing, setBilling] = useState<'monthly'|'weekly'>('monthly');
   const { start: startCheckout, loading: checkoutLoading } = usePremiumCheckout();
-  const [salMin, setSalMin]   = useState(40);
-  const [salMax, setSalMax]   = useState(70);
+  const [salMin, setSalMin]   = useState(20);
+  const [salMax, setSalMax]   = useState(100);
   // Le filtre salaire n'est appliqué que si le visiteur a touché au curseur
   const [salaryTouched, setSalaryTouched] = useState(false);
   const [paywall, setPaywall] = useState(false);
@@ -122,7 +122,7 @@ export default function HomeClient() {
               <div style={{ width:1, height:20, background:v.line2, flexShrink:0 }} />
               <div style={{ display:'flex', alignItems:'center', gap:5, padding:'0 14px', flexShrink:0 }}>
                 <svg viewBox="0 0 12 16" fill="none" stroke={v.text3} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" width={12} height={12}><path d="M6 1C3.8 1 2 2.8 2 5c0 3.3 4 9 4 9s4-5.7 4-9c0-2.2-1.8-4-4-4z"/><circle cx="6" cy="5" r="1.3"/></svg>
-                <input type="text" value={city} onChange={e=>setCity(e.target.value)} onKeyDown={e=>e.key==='Enter'&&handleSearch()} style={{ border:'none', background:'transparent', outline:'none', fontFamily:'inherit', fontSize:14, fontWeight:500, color:v.text2, width:72 }} />
+                <input type="text" value={city} onChange={e=>setCity(e.target.value)} onKeyDown={e=>e.key==='Enter'&&handleSearch()} placeholder="Ville…" style={{ border:'none', background:'transparent', outline:'none', fontFamily:'inherit', fontSize:14, fontWeight:500, color:v.text2, width:72 }} />
               </div>
               <button onClick={handleSearch} style={{ margin:5, padding:'8px 20px', borderRadius:100, background:v.blue, color:'#fff', border:'none', fontFamily:'inherit', fontSize:13, fontWeight:500, cursor:'pointer', flexShrink:0 }}>Rechercher</button>
             </div>
@@ -136,8 +136,10 @@ export default function HomeClient() {
                 <div style={{ flex:1, display:'flex', flexDirection:'column', gap:3 }}>
                   <span style={{ fontSize:11, color:v.text3, fontWeight:500 }}>Min</span>
                   <select
-                    value={salMin}
+                    aria-label="Rémunération minimale"
+                    value={salaryTouched ? salMin : ''}
                     onChange={e => {
+                      if (!e.target.value) { setSalMin(20); setSalMax(100); setSalaryTouched(false); return; }
                       const n = +e.target.value;
                       setSalMin(n);
                       setSalaryTouched(true);
@@ -145,6 +147,7 @@ export default function HomeClient() {
                     }}
                     style={{ width:'100%', border:`1px solid ${v.line2}`, borderRadius:8, padding:'8px 6px', background:v.bg, fontFamily:'inherit', fontSize:15, fontWeight:600, color:v.text, outline:'none' }}
                   >
+                    <option value="">Peu importe</option>
                     {[10,20,30,40,50,60,70,80,90].map(k => (
                       <option key={k} value={k}>{k}k€</option>
                     ))}
@@ -154,6 +157,7 @@ export default function HomeClient() {
                 <div style={{ flex:1, display:'flex', flexDirection:'column', gap:3 }}>
                   <span style={{ fontSize:11, color:v.text3, fontWeight:500 }}>Max</span>
                   <select
+                    aria-label="Rémunération maximale"
                     value={salMax > 90 ? 100 : salMax}
                     onChange={e => { setSalMax(+e.target.value); setSalaryTouched(true); }}
                     style={{ width:'100%', border:`1px solid ${v.line2}`, borderRadius:8, padding:'8px 6px', background:v.bg, fontFamily:'inherit', fontSize:15, fontWeight:600, color:v.text, outline:'none' }}
@@ -172,7 +176,7 @@ export default function HomeClient() {
                   <input type="range" min={20} max={120} step={1} value={salMin} onChange={e => { const n = +e.target.value; if (n < salMax - 5) { setSalMin(n); setSalaryTouched(true); } }} className="dualrange" style={{ position:'absolute', width:'100%', top:0, left:0, zIndex:2 }} />
                   <input type="range" min={20} max={120} step={1} value={salMax} onChange={e => { const n = +e.target.value; if (n > salMin + 5) { setSalMax(n); setSalaryTouched(true); } }} className="dualrange" style={{ position:'absolute', width:'100%', top:0, left:0, zIndex:3 }} />
                 </div>
-                <span style={{ fontSize:13, fontWeight:600, color:v.text, flexShrink:0, minWidth:108, textAlign:'right', letterSpacing:'-0.02em' }}>{salMin}k€ — {salMax}k€</span>
+                <span style={{ fontSize:13, fontWeight:600, color:v.text, flexShrink:0, minWidth:108, textAlign:'right', letterSpacing:'-0.02em' }}>{salaryTouched ? (salMax < 100 ? `${salMin}k€ — ${salMax}k€` : `Dès ${salMin}k€`) : 'Peu importe'}</span>
               </>
             )}
           </div>
@@ -190,9 +194,9 @@ export default function HomeClient() {
         </div>
         <div style={{ display:'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3,1fr)', gap: isMobile ? 20 : 24 }}>
           {([
-            { num:'01', icon:'🔍', title:'Trouve une offre',        desc:'Recherche parmi des milliers d\'offres France Travail, La Bonne Alternance et Adzuna en France.' },
-            { num:'02', icon:'⚡', title:'Génère ton CV en 1 clic', desc:'L\'IA analyse l\'offre et adapte ton CV et ta lettre de motivation en quelques secondes.' },
-            { num:'03', icon:'📩', title:'Postule en un clic',      desc:'Télécharge ton CV et postule en un clic sur l’offre officielle (France Travail, La Bonne Alternance ou site du recruteur).' },
+            { num:'01', icon:'🔍', title:'Trouvez une offre',       desc:'Recherchez parmi des milliers d\'offres France Travail, La Bonne Alternance et Adzuna en France.' },
+            { num:'02', icon:'⚡', title:'Générez votre CV en 1 clic', desc:'L\'IA analyse l\'offre et adapte votre CV et votre lettre de motivation en quelques secondes.' },
+            { num:'03', icon:'📩', title:'Postulez en un clic',     desc:'Téléchargez votre CV et postulez en un clic sur l’offre officielle (France Travail, La Bonne Alternance ou site du recruteur).' },
           ] as {num:string;icon:string;title:string;desc:string}[]).map(step => (
             <div key={step.num} style={{ textAlign:'center', padding: isMobile ? '24px 20px' : '32px 24px', background:v.white, borderRadius:18, border:`1px solid ${v.line}`, boxShadow:v.shadow }}>
               <div style={{ fontSize:11, fontWeight:700, letterSpacing:'.1em', color:'#2563eb', marginBottom:14 }}>{step.num}</div>
@@ -261,10 +265,10 @@ export default function HomeClient() {
         <div style={{ maxWidth:720, margin:'0 auto', display:'flex', flexDirection:'column', gap:0 }}>
           {([
             ['C\'est vraiment gratuit ?', 'Oui, 1 CV par mois est gratuit, sans carte bancaire. Le Premium à 3,49 €/semaine ou 9,90 €/mois donne accès aux CV illimités, à la lettre de motivation IA et aux templates Moderne et Minimaliste.'],
-            ['Est-ce que l\'IA invente des informations ?', 'Non. L\'IA reformule uniquement ce que tu as renseigné dans ton profil. Elle n\'invente jamais de compétences ou d\'expériences que tu n\'as pas.'],
+            ['Est-ce que l\'IA invente des informations ?', 'Non. L\'IA reformule uniquement ce que vous avez renseigné dans votre profil. Elle n\'invente jamais de compétences ou d\'expériences que vous n\'avez pas.'],
             ['Quelles sources d\'offres sont disponibles ?', 'Drop-Job agrège les offres de France Travail, La Bonne Alternance et Adzuna, sans doublons, soit plusieurs centaines de milliers d\'offres d\'emploi et d\'alternance en France.'],
-            ['Mes données sont-elles sécurisées ?', 'Oui. Tes données sont stockées chez Supabase, sur des serveurs situés en Irlande (Union européenne), et ne sont jamais vendues à des tiers.'],
-            ['Puis-je annuler mon abonnement Premium ?', 'Oui, à tout moment depuis ton dashboard, sans engagement.'],
+            ['Mes données sont-elles sécurisées ?', 'Oui. Vos données sont stockées chez Supabase, sur des serveurs situés en Irlande (Union européenne), et ne sont jamais vendues à des tiers.'],
+            ['Puis-je annuler mon abonnement Premium ?', 'Oui, à tout moment depuis votre tableau de bord, sans engagement.'],
           ] as [string, string][]).map(([q, a], i) => {
             const open = faqOpen === i;
             const isFirst = i === 0;

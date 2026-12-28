@@ -1,9 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import type { AtsResult } from '@/lib/ats-score'
-import { saveOfferDraft, saveCvDraft } from '@/lib/cv-link'
+import { saveOfferDraft, saveCvDraft, takeAtsOffer } from '@/lib/cv-link'
 
 const MAX = 15000
 
@@ -29,6 +29,13 @@ export default function AtsTool() {
   // Mots-clés manquants réservés au Premium (seul leur nombre est reçu)
   const [lockedMissing, setLockedMissing] = useState(0)
   const [premium, setPremium] = useState(false)
+
+  // Offre choisie dans la recherche : déjà remplie, il ne reste que le CV à coller
+  useEffect(() => {
+    const picked = takeAtsOffer()
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (picked) setOffer(picked)
+  }, [])
 
   async function analyze(e: React.FormEvent) {
     e.preventDefault()

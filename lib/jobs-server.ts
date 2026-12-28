@@ -6,7 +6,7 @@ import { getApplyUrl } from '@/lib/apply-url'
 // Offres d'une page SEO « métier × ville », rendues côté serveur.
 // La recherche réutilise exactement la logique de /api/jobs (France Travail,
 // La Bonne Alternance et Adzuna, sans doublons), appelée directement sans requête HTTP, et le résultat est mis en
-// cache 24 h (pages régénérées en arrière-plan), ou 1 h s'il manque une source.
+// cache 24 h (pages régénérées en arrière-plan), ou 6 h s'il manque une source.
 
 export type PageJob = {
   id: string
@@ -71,26 +71,27 @@ const cachedCompleteJobs = unstable_cache(async (keyword: string, location: stri
   return jobs
 }, ['offres-metier-ville-v5'], { revalidate: 86400 })
 
-// Pas encore de liste complète : liste incomplète gardée 1 h seulement. Cette durée
-// s'applique aussi à la page, qui se complète donc peu après le retour de la source.
+// Pas encore de liste complète : liste incomplète gardée 6 h seulement. Cette durée
+// s'applique aussi à la page : elle se complète dans la demi-journée qui suit le retour de
+// la source, sans épuiser le quota d'écritures de Vercel si la panne dure plusieurs jours.
 const cachedPartialJobs = unstable_cache(async (keyword: string, location: string) =>
-  (await loadJobs(keyword, location)).jobs, ['offres-metier-ville-incomplet-v2'], { revalidate: 3600 })
+  (await loadJobs(keyword, location)).jobs, ['offres-metier-ville-incomplet-v2'], { revalidate: 21600 })
 
-async function cachedJobs(keyword: string, location: string): Promise<PageJob[]> {
+async function cachedJobs(keyword: string, location: string): Promise<{ jobs: PageJob[]; partial: boolean }> {
   try {
-    return await cachedCompleteJobs(keyword, location)
+    return { jobs: await cachedCompleteJobs(keyword, location), partial: false }
   } catch (err) {
     if (!(err instanceof PartialResultError)) throw err
-    return cachedPartialJobs(keyword, location)
+    return { jobs: await cachedPartialJobs(keyword, location), partial: true }
   }
 }
 
 // cache() : generateMetadata et la page partagent le même résultat pendant un rendu
-export const getJobsForPage = cache(async (keyword: string, location: string): Promise<{ jobs: PageJob[]; failed: boolean }> => {
+export const getJobsForPage = cache(async (keyword: string, location: string): Promise<{ jobs: PageJob[]; failed: boolean; partial: boolean }> => {
   try {
-    return { jobs: await cachedJobs(keyword, location), failed: false }
+    return { ...(await cachedJobs(keyword, location)), failed: false }
   } catch (err) {
     console.error('[offres] recherche impossible:', err instanceof Error ? err.message : err)
-    return { jobs: [], failed: true }
+    return { jobs: [], failed: true, partial: false }
   }
 })
