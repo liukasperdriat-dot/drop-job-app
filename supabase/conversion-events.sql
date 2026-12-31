@@ -1,6 +1,7 @@
 -- À exécuter UNE FOIS dans Supabase → SQL Editor.
 --
 -- Journal des conversions, alimenté uniquement par le serveur (clé service_role) :
+--   ats_tested         analyse Score ATS réussie (anonyme, sans compte associé)
 --   signup             inscription (une fois par compte)
 --   profile_completed  profil rempli : nom, titre et au moins une expérience (une fois par compte)
 --   cv_generated       CV généré avec succès
@@ -14,7 +15,7 @@
 
 create table if not exists public.conversion_events (
   id          bigint generated always as identity primary key,
-  event       text not null check (event in ('signup', 'profile_completed', 'cv_generated', 'checkout_opened', 'subscription_paid')),
+  event       text not null check (event in ('ats_tested', 'signup', 'profile_completed', 'cv_generated', 'checkout_opened', 'subscription_paid')),
   user_id     uuid references auth.users (id) on delete cascade,
   metadata    jsonb not null default '{}'::jsonb,
   created_at  timestamptz not null default now()
@@ -42,4 +43,4 @@ revoke all on table public.conversion_events from anon, authenticated;
 -- from public.conversion_events
 -- where created_at > now() - interval '30 days'
 -- group by event
--- order by array_position(array['signup','profile_completed','cv_generated','checkout_opened','subscription_paid'], event);
+-- order by array_position(array['ats_tested','signup','profile_completed','cv_generated','checkout_opened','subscription_paid'], event);

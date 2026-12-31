@@ -8,6 +8,19 @@ export function safeNext(value: string | null | undefined, fallback = '/dashboar
   return value
 }
 
+// Inscription commencée depuis le Score ATS : la page de retour porte « from=ats »,
+// directement (/cv?from=ats) ou après le profil (/profile?next=/cv?from=ats)
+export function signupOrigin(next: string): 'ats' | 'autre' {
+  try {
+    const params = new URL(next, 'http://localhost').searchParams
+    if (params.get('from') === 'ats') return 'ats'
+    const inner = params.get('next')
+    return inner && new URL(inner, 'http://localhost').searchParams.get('from') === 'ats' ? 'ats' : 'autre'
+  } catch {
+    return 'autre'
+  }
+}
+
 export const NEXT_COOKIE = 'dropjob_next'
 
 // Avant une connexion Google ou une inscription par e-mail : on mémorise la page

@@ -276,7 +276,7 @@ export default function ConfidentialitePage() {
               Pour connaître la fréquentation du site, nous utilisons Vercel Web Analytics, notre hébergeur. Cet outil ne dépose aucun cookie et n&apos;enregistre aucun identifiant sur votre appareil : il compte les pages vues de façon agrégée, sans suivi d&apos;un site à l&apos;autre. Il ne nécessite donc pas votre consentement.
             </P>
             <P>
-              Nous mesurons aussi, sur nos propres serveurs, les grandes étapes d&apos;utilisation de votre compte (inscription, profil complété, CV généré, ouverture du paiement, abonnement souscrit), afin d&apos;améliorer le Service. Ces informations ne sont ni revendues ni partagées, et sont supprimées avec votre compte.
+              Nous mesurons aussi, sur nos propres serveurs, les grandes étapes d&apos;utilisation de votre compte (inscription, profil complété, CV généré, ouverture du paiement, abonnement souscrit), afin d&apos;améliorer le Service. Ces informations ne sont ni revendues ni partagées, et sont supprimées avec votre compte. Nous comptons également le nombre d&apos;analyses réalisées avec l&apos;outil Score ATS, de façon anonyme : ni le texte de votre CV, ni celui de l&apos;offre, ni votre score ne sont enregistrés.
             </P>
 
             <P style={{ fontWeight: 600, color: s.text, marginTop: 16 }}>8.4. Gestion des cookies</P>

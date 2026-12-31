@@ -7,6 +7,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 // une inscription, une génération ou un paiement.
 
 export type ConversionEvent =
+  | 'ats_tested'
   | 'signup'
   | 'profile_completed'
   | 'cv_generated'
@@ -16,6 +17,7 @@ export type ConversionEvent =
 type Metadata = Record<string, string | number | boolean | null>
 
 let tableMissingLogged = false
+let eventRefusedLogged = false
 
 export async function trackConversion(event: ConversionEvent, userId: string | null, metadata: Metadata = {}): Promise<void> {
   try {
@@ -25,6 +27,14 @@ export async function trackConversion(event: ConversionEvent, userId: string | n
     if (!error) return
     // Déjà compté (inscription, profil complété, rejeu du webhook) : normal
     if (error.code === '23505') return
+    // Événement pas encore autorisé par la table (script SQL à lancer)
+    if (error.code === '23514') {
+      if (!eventRefusedLogged) {
+        eventRefusedLogged = true
+        console.warn('[conversions] événement refusé par la table : exécuter supabase/conversion-events-ats.sql —', event)
+      }
+      return
+    }
     if (error.code === '42P01' || error.code === 'PGRST205') {
       if (!tableMissingLogged) {
         tableMissingLogged = true

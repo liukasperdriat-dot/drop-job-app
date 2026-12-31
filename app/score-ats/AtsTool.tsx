@@ -3,9 +3,11 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import type { AtsResult } from '@/lib/ats-score'
-import { saveOfferDraft, saveCvDraft, takeAtsOffer } from '@/lib/cv-link'
+import { saveOfferDraft, saveCvDraft, takeAtsOffer, type AtsOrigin } from '@/lib/cv-link'
 
 const MAX = 15000
+// from=ats : l'inscription qui suit est comptée comme venant du Score ATS
+const REGISTER_URL = `/auth/register?next=${encodeURIComponent('/cv?from=ats')}`
 
 function scoreColor(score: number) {
   if (score >= 75) return '#1d8348'
@@ -23,6 +25,7 @@ function scoreVerdict(score: number) {
 export default function AtsTool() {
   const [cv, setCv] = useState('')
   const [offer, setOffer] = useState('')
+  const [origin, setOrigin] = useState<AtsOrigin>('direct')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [result, setResult] = useState<AtsResult | null>(null)
@@ -33,8 +36,10 @@ export default function AtsTool() {
   // Offre choisie dans la recherche : déjà remplie, il ne reste que le CV à coller
   useEffect(() => {
     const picked = takeAtsOffer()
+    if (!picked) return
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (picked) setOffer(picked)
+    setOffer(picked.offer)
+    setOrigin(picked.origin)
   }, [])
 
   async function analyze(e: React.FormEvent) {
@@ -47,7 +52,7 @@ export default function AtsTool() {
       const res = await fetch('/api/score-ats', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cv, offer }),
+        body: JSON.stringify({ cv, offer, origin }),
       })
       const data = await res.json().catch(() => ({ error: 'L’analyse a échoué. Réessayez.' }))
       if (!res.ok || !data.result) { setError(data.error || 'L’analyse a échoué. Réessayez.'); return }
@@ -88,7 +93,7 @@ export default function AtsTool() {
           {loading && <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />}
           {loading ? 'Analyse en cours…' : 'Calculer mon score ATS'}
         </button>
-        <p className="text-xs text-[#aeaeb2]">Gratuit et sans inscription. Vos textes sont analysés puis oubliés : rien n&apos;est enregistré.</p>
+        <p className="text-xs text-[#aeaeb2]">Gratuit et sans inscription. Vos textes sont analysés puis oubliés : ils ne sont pas enregistrés.</p>
       </form>
 
       <div id="resultat-ats" className="scroll-mt-20 min-h-[320px] rounded-2xl border border-black/[0.08] bg-white p-5 shadow-sm sm:p-6" aria-live="polite">
@@ -171,7 +176,7 @@ function ResultView({ result, offer, cvText, lockedMissing, premium }: { result:
       </div>
 
       <Link
-        href="/auth/register?next=/cv"
+        href={REGISTER_URL}
         onClick={keepDrafts}
         className="mt-6 flex min-h-[52px] w-full items-center justify-center rounded-xl bg-[#0071e3] px-4 py-3 text-center text-[15px] font-semibold leading-snug text-white no-underline shadow-md shadow-[#0071e3]/25 hover:bg-[#0062c4]"
       >
@@ -197,7 +202,7 @@ function LockedKeywords({ count, onOpen }: { count: number; onOpen: () => void }
       </ul>
       <div className="relative flex min-h-[72px] items-center justify-center bg-amber-50/40 p-2">
         <Link
-          href="/auth/register?next=/cv"
+          href={REGISTER_URL}
           onClick={onOpen}
           className="inline-flex min-h-[44px] items-center justify-center rounded-2xl bg-[#1d1d1f] px-4 py-2.5 text-center text-[13px] leading-snug font-semibold text-white no-underline shadow-md hover:bg-black"
         >

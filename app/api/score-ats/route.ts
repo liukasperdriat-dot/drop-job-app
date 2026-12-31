@@ -1,10 +1,12 @@
-import { NextResponse } from 'next/server'
+import { NextResponse, after } from 'next/server'
 import { analyzeAts } from '@/lib/ats-score'
 import { createClient } from '@/lib/supabase/server'
+import { trackConversion } from '@/lib/analytics/server'
 
 // Outil public « Score ATS » : accessible sans compte.
 // L'analyse est faite sur le serveur, sans IA externe ni enregistrement :
-// le CV et l'offre collés ne sont ni stockés ni transmis à un tiers.
+// le CV et l'offre collés ne sont ni stockés ni transmis à un tiers. Seul le nombre
+// d'analyses est compté, sans compte, adresse IP ni score associés.
 
 const MIN_CHARS = 50
 const MAX_CHARS = 15000
@@ -53,6 +55,8 @@ export async function POST(request: Request) {
 
     // Gratuit : les 3 mots-clés manquants les plus critiques ; Premium : la liste complète.
     // Le reste n'est pas envoyé au navigateur (seul leur nombre l'est).
+    const origin = ['recherche', 'page_metier'].includes(body?.origin) ? body.origin : 'direct'
+    after(() => trackConversion('ats_tested', null, { origin })) // après la réponse, sans la ralentir
     const premium = await isPremiumUser()
     const lockedMissing = premium ? 0 : Math.max(0, result.missing.length - FREE_MISSING)
     return NextResponse.json(

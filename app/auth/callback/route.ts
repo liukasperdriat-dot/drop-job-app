@@ -3,7 +3,7 @@ import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { sendWelcomeEmailOnce } from '@/lib/email/welcome'
-import { safeNext, NEXT_COOKIE } from '@/lib/safe-next'
+import { safeNext, signupOrigin, NEXT_COOKIE } from '@/lib/safe-next'
 import { trackConversion, isNewAccount } from '@/lib/analytics/server'
 
 export async function GET(request: NextRequest) {
@@ -43,7 +43,7 @@ export async function GET(request: NextRequest) {
       // Inscription : compte créé il y a moins d'une heure (une simple reconnexion n'est pas comptée)
       if (data?.user && isNewAccount(data.user.created_at)) {
         const provider = typeof data.user.app_metadata?.provider === 'string' ? data.user.app_metadata.provider : 'email'
-        await trackConversion('signup', data.user.id, { method: provider })
+        await trackConversion('signup', data.user.id, { method: provider, origin: signupOrigin(next) })
       }
 
       const response = NextResponse.redirect(`${origin}${next}`)

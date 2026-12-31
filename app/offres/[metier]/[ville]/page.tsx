@@ -6,6 +6,7 @@ import SiteFooter from '@/components/SiteFooter'
 import JsonLd, { breadcrumb } from '@/components/JsonLd'
 import { computeOffresStats, formatAnnual, formatK, type OffresStats } from '@/lib/offres-stats'
 import CvForJobButton from '@/components/CvForJobButton'
+import AtsForJobButton from '@/components/AtsForJobButton'
 import { METIERS, VILLES, findMetier, findVille, offresPath, modelePath } from '@/lib/seo-catalog'
 import { findModele } from '@/lib/cv-modeles'
 import { getJobsForPage, type PageJob } from '@/lib/jobs-server'
@@ -121,7 +122,7 @@ export default async function OffresMetierVillePage({ params }: { params: Promis
           <section aria-label="Offres d'emploi">
             {partial && (
               <p className="mb-3 rounded-xl border border-[#b45309]/20 bg-[#b45309]/[0.06] px-3.5 py-2.5 text-[13px] text-[#b45309]">
-                Une de nos sources d&apos;offres ne répond pas en ce moment : cette liste est incomplète.
+                Une partie de nos sources d&apos;offres est indisponible en ce moment : cette liste est incomplète. Elle se complétera après leur retour.
               </p>
             )}
             {jobs.length > 0 ? (
@@ -224,6 +225,7 @@ function JobCard({ job }: { job: PageJob }) {
           </a>
         )}
       </div>
+      <AtsForJobButton job={job} />
     </li>
   )
 }

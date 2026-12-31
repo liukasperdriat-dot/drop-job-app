@@ -4,7 +4,7 @@ import { Suspense } from 'react'
 import { useState, useEffect, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import CompanyLogo from '@/components/CompanyLogo'
-import { openCvForJob, openAtsForJob, getApplyUrl } from '@/lib/cv-link'
+import { openCvForJob, openAtsForJob, canTestAts, getApplyUrl } from '@/lib/cv-link'
 import { findMetier } from '@/lib/seo-catalog'
 import { NIVEAUX } from '@/lib/niveaux'
 import { DEPARTEMENTS } from '@/lib/departements'
@@ -648,10 +648,9 @@ function JobsPageContent() {
             Générer mon CV pour cette offre
           </button>
 
-          {/* Adzuna ne donne qu'un extrait de l'annonce : le score n'y serait pas fiable */}
-          {selectedJob.source !== 'Adzuna' && (selectedJob.description || '').length >= 300 && (
+          {canTestAts(selectedJob) && (
             <button
-              onClick={() => openAtsForJob(selectedJob, url => router.push(url))}
+              onClick={() => openAtsForJob(selectedJob, 'recherche', url => router.push(url))}
               style={{ width: '100%', padding: 12, marginTop: 8, borderRadius: 10, background: '#fff', color: v.blue, border: '1px solid rgba(0,113,227,.28)', fontFamily: 'inherit', fontSize: 14, fontWeight: 500, cursor: 'pointer' }}
             >
               Tester mon CV sur cette offre, sans inscription

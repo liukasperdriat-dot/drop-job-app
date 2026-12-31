@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import Link from 'next/link'
-import { nextFromLocation, rememberNext, forgetNext, keepNext } from '@/lib/safe-next'
+import { nextFromLocation, rememberNext, forgetNext, keepNext, signupOrigin } from '@/lib/safe-next'
 
 export default function RegisterPage() {
   const [email, setEmail]       = useState('')
@@ -54,7 +54,10 @@ export default function RegisterPage() {
         forgetNext()
         // E-mail de bienvenue : on laisse au plus 3 s à l'envoi avant de continuer
         await Promise.race([
-          fetch('/api/welcome', { method: 'POST', keepalive: true }).catch(() => {}),
+          fetch('/api/welcome', {
+            method: 'POST', keepalive: true,
+            headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ origin: signupOrigin(next) }),
+          }).catch(() => {}),
           new Promise(resolve => setTimeout(resolve, 3000)),
         ])
         window.location.assign(next)

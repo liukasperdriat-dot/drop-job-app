@@ -453,6 +453,19 @@ function buildFTParams(opts: {
 
 const NO_STORE = { 'Cache-Control': 'no-store' }
 
+// Messages de panne : sans date (les réouvertures annoncées peuvent bouger) et sans
+// promettre un retour immédiat, les coupures durant parfois plusieurs jours
+function messagePanne(sources: string[]): string {
+  const liste = sources.length > 1 ? `${sources.slice(0, -1).join(', ')} et ${sources[sources.length - 1]}` : sources[0]
+  return sources.length > 1
+    ? `${liste} sont indisponibles en ce moment : leurs offres manquent dans cette liste. L’interruption vient de leurs services et peut parfois durer plusieurs jours.`
+    : `${liste} est indisponible en ce moment : ses offres manquent dans cette liste. L’interruption vient de son service et peut parfois durer plusieurs jours.`
+}
+
+function messageSourceSeule(source: string): string {
+  return `${source} est indisponible en ce moment. L’interruption vient de son service et peut parfois durer plusieurs jours : choisissez la source « Tout » pour voir les autres offres.`
+}
+
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url)
@@ -536,7 +549,7 @@ export async function GET(request: Request) {
       } catch (err) {
         console.error('[Adzuna seul]', (err as Error).message)
         return NextResponse.json(
-          { error: 'Le service Adzuna ne répond pas pour le moment. Réessayez dans un instant, ou choisissez la source « Tout » ou « France Travail ».' },
+          { error: messageSourceSeule('Adzuna') },
           { status: 502 }
         )
       }
@@ -592,7 +605,7 @@ export async function GET(request: Request) {
       } catch (err) {
         console.error('[LBA seul]', (err as Error).message)
         return NextResponse.json(
-          { error: 'Le service La Bonne Alternance ne répond pas pour le moment. Réessayez dans un instant, ou choisissez la source « Tout ».' },
+          { error: messageSourceSeule('La Bonne Alternance') },
           { status: 502 }
         )
       }
@@ -648,7 +661,7 @@ export async function GET(request: Request) {
       const lbaAll: any[] = lbaResult.status === 'fulfilled' && lbaResult.value ? lbaResult.value : []
 
       if (ftResult.status === 'rejected' && azResult.status === 'rejected' && !lbaAll.length) {
-        return NextResponse.json({ error: 'Les services d’offres sont indisponibles. Réessayez dans un instant.' }, { status: 502 })
+        return NextResponse.json({ error: 'Nos sources d’offres sont toutes indisponibles en ce moment. L’interruption vient de leurs services : réessayez un peu plus tard.' }, { status: 502 })
       }
 
       // Doublons entre sources : priorité France Travail (offre officielle), puis
@@ -663,20 +676,21 @@ export async function GET(request: Request) {
       const total = Math.max(20, quotas.reduce((sum, q, i) => sum + (active[i] ? q : 0), 0))
       const [ftJobs, lbaJobs, azJobs] = allocateBySource([ftUniq, lbaUniq, azUniq], quotas.map((q, i) => (active[i] ? q : 0)), total)
 
-      // Une source principale en panne : avertissement, et pas de mise en cache
-      const panne = !ftOk && !azOk
-        ? 'France Travail et Adzuna ne répondent pas pour le moment : seules les offres La Bonne Alternance sont affichées.'
-        : !ftOk
-          ? 'France Travail ne répond pas pour le moment : les offres France Travail manquent.'
-          : azResult.status === 'rejected'
-            ? 'Adzuna ne répond pas pour le moment : les offres Adzuna manquent.'
-            : undefined
-      const warning = villeWarning ?? panne
-      // La Bonne Alternance en panne ou en pause : rien n'est signalé (source d'appoint),
-      // mais le résultat n'est pas gardé en cache pour la réessayer à la recherche suivante
+      // Une source principale en panne : avertissement, et pas de mise en cache.
+      // La Bonne Alternance seule en panne ou en pause : simple information (source d'appoint,
+      // les pages métier/ville restent considérées comme complètes), mais le résultat n'est
+      // pas gardé en cache pour la réessayer à la recherche suivante
       const lbaManque = lbaResult.status === 'rejected'
+      const absentes = [
+        !ftOk && 'France Travail',
+        lbaManque && 'La Bonne Alternance',
+        azResult.status === 'rejected' && 'Adzuna',
+      ].filter((s): s is string => !!s)
+      const principaleEnPanne = !ftOk || azResult.status === 'rejected'
+      const warning = villeWarning ?? (principaleEnPanne ? messagePanne(absentes) : undefined)
+      const note = [adzunaNote, lbaManque && !principaleEnPanne ? messagePanne(absentes) : ''].filter(Boolean).join(' ') || undefined
       const ordered = isAlternance ? [...ftJobs, ...lbaJobs, ...azJobs] : [...ftJobs, ...azJobs, ...lbaJobs]
-      return respond(ordered, warning, adzunaNote, !lbaManque)
+      return respond(ordered, warning, note, !lbaManque)
     }
 
     // ── France Travail seul ───────────────────────────────────────────────
@@ -693,7 +707,7 @@ export async function GET(request: Request) {
       if (res.status === 400) {
         return NextResponse.json({ error: 'Paramètres de recherche invalides.' }, { status: 400 })
       }
-      return NextResponse.json({ error: 'Le service France Travail ne répond pas. Réessayez dans un instant.' }, { status: 502 })
+      return NextResponse.json({ error: messageSourceSeule('France Travail') }, { status: 502 })
     }
 
     let data: any
